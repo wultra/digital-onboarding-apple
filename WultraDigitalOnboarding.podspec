@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name                  = 'WultraDigitalOnboarding'
-  s.version               = '0.0.1-dev'
+  s.version               = '4.0.0'
   # Metadata
   s.license               = { :type => 'Apache License, Version 2.0', :file => 'LICENSE' }
   s.summary               = 'Wultra Digital Onboarding SDK'
