@@ -45,5 +45,4 @@
 ## Releases and branching
 
 - Branch from and open pull requests into `develop`.
-- On non-release branches, keep the podspec version at `0.0.1-dev`.
-- Prepare the podspec and changelog for a release with `sh scripts/prepare-release.sh -v X.Y.Z`. Pass `--verify` to check a prepared release and `--prepare-dev` after a release to restore development metadata.
+- Prepare the changelog for a release with `sh scripts/prepare-release.sh -v X.Y.Z`. Pass `--verify` to check a prepared release and `--prepare-dev` after a release to restore development metadata.

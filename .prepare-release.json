@@ -3,19 +3,11 @@
   "_info": "It defines files that contains version number that should be updated during the release preparation.",
   "library": {
     "name": "digital-onboarding-apple",
-    "type": "ios-oss",
-    "podspec": "WultraDigitalOnboarding.podspec"
+    "type": "ios-oss"
   },
   "scriptVersion": 2,
   "devVersion": "0.0.1-dev",
   "files": [
-    {
-      "description": "Cocoapods definition file.",
-      "path": "WultraDigitalOnboarding.podspec",
-      "type": "version_replace",
-      "match": "\n  s.version               = '%VERSION%'\n",
-      "devChange": true
-    },
     {
       "description": "Changelog for the Wultra documentation.",
       "path": "docs/Changelog.md",

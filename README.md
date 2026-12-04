@@ -8,8 +8,6 @@
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/wultra/digital-onboarding-apple)
 ![date](https://img.shields.io/github/release-date/wultra/digital-onboarding-apple) 
 ![SPM](https://img.shields.io/badge/Swift_Package_Manager-%F0%9F%91%8D-F4412B) 
-[![pod](https://img.shields.io/badge/CocoaPods-%F0%9F%91%8D-fb0006)](https://cocoapods.org/pods/WultraDigitalOnboarding) 
-![platform](https://img.shields.io/cocoapods/p/WultraDigitalOnboarding) 
 [![license](https://img.shields.io/github/license/wultra/digital-onboarding-apple)](LICENSE)  
 <!-- end -->
 
@@ -30,7 +28,9 @@ Elevate your standard device activation, user login, and request signing scenari
 | Requuirement |      Value          |  
 |--------------|---------------------|
 | Min. system  |  __iOS 15__         | 
-| Integration  |  __Cocoapods, SPM__ | 
+| Integration  |  __SPM__            | 
+
+> CocoaPods integration is no longer available due to the fact that the project is in maintenance mode. Please migrate to Swift Package Manager.
 
 ### Other resources
 
