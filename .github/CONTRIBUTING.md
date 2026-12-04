@@ -19,7 +19,6 @@ Before you start development, make sure you have the following prerequisites:
 
 - macOS machine
 - latest [Xcode](https://developer.apple.com/xcode/) installed
-- [CocoaPods](https://guides.cocoapods.org/using/getting-started.html) installed (`brew install cocoapods`)
 
 The project resolves its dependencies (PowerAuth mobile SDK and WultraPowerAuthNetworking) through Swift Package Manager. To resolve them before building, run this command in the project root:
 
@@ -43,7 +42,6 @@ digital-onboarding-apple/
 ├── README.md                           # Project overview
 ├── scripts/                            # Build, lint, test, and release scripts
 ├── Sources/                            # SDK sources
-├── WultraDigitalOnboarding.podspec     # CocoaPods definition file
 ├── WultraDigitalOnboarding.xcodeproj   # Xcode project file
 ├── WultraDigitalOnboarding.xcworkspace # Xcode workspace
 └── WultraDigitalOnboardingTests/       # Unit and integration tests
@@ -117,7 +115,6 @@ The version number follows [Semantic Versioning (SemVer 2.0.0)](https://semver.o
 
 ### Each release should include
 
-- updated `WultraDigitalOnboarding.podspec`
 - updated `docs/Changelog.md`
 - updated migration guide or other public documentation if the release changes the public API
 
@@ -134,7 +131,7 @@ Verify a prepared release and restore development metadata after release:
 ./scripts/prepare-release.sh --prepare-dev
 ```
 
-On non-release branches, keep the podspec version at `0.0.1-dev`.
+SPM versions come from git tags, so no version file needs updating on development branches.
 
 ### Example release flow
 
@@ -147,4 +144,4 @@ On non-release branches, keep the podspec version at `0.0.1-dev`.
 7. Create a pull request into the target `release/a.b.x` branch.
 8. After approval, squash-merge the pull request.
 9. Publish the tag and create the GitHub release.
-10. Verify the CocoaPods release and public documentation updates.
+10. Verify the public documentation updates.
