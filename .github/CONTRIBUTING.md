@@ -115,6 +115,7 @@ The version number follows [Semantic Versioning (SemVer 2.0.0)](https://semver.o
 
 ### Each release should include
 
+- updated `sdkVersionName` in `Sources/WDOConstants.swift`
 - updated `docs/Changelog.md`
 - updated migration guide or other public documentation if the release changes the public API
 
@@ -131,7 +132,7 @@ Verify a prepared release and restore development metadata after release:
 ./scripts/prepare-release.sh --prepare-dev
 ```
 
-SPM versions come from git tags, so no version file needs updating on development branches.
+On non-release branches, keep `sdkVersionName` in `Sources/WDOConstants.swift` at `0.0.1-dev`.
 
 ### Example release flow
 

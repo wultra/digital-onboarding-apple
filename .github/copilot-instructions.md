@@ -45,4 +45,5 @@
 ## Releases and branching
 
 - Branch from and open pull requests into `develop`.
-- Prepare the changelog for a release with `sh scripts/prepare-release.sh -v X.Y.Z`. Pass `--verify` to check a prepared release and `--prepare-dev` after a release to restore development metadata.
+- On non-release branches, keep `sdkVersionName` in `Sources/WDOConstants.swift` at `0.0.1-dev`.
+- Prepare the version constant and changelog for a release with `sh scripts/prepare-release.sh -v X.Y.Z`. Pass `--verify` to check a prepared release and `--prepare-dev` after a release to restore development metadata.

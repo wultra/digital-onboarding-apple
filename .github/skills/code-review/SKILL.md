@@ -20,8 +20,9 @@ without the user's approval; every postable draft starts with `🤖`. Review
 grammar only in public docs/Swift documentation when the base is not a release
 branch.
 
-The package is distributed through SPM only (CocoaPods was removed), so no
-version file is tracked. The tracked release automation in
+The package is distributed through SPM only (CocoaPods was removed). For
+non-release work, `sdkVersionName` in `Sources/WDOConstants.swift` must be
+`0.0.1-dev`; release-to-`develop` changes must restore that version. The tracked release automation in
 `scripts/prepare-release.sh` coordinates changes whose required public material
 is `docs/Changelog.md` plus relevant migration/API docs.
 

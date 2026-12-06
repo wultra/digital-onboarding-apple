@@ -3,11 +3,19 @@
   "_info": "It defines files that contains version number that should be updated during the release preparation.",
   "library": {
     "name": "digital-onboarding-apple",
-    "type": "ios-oss"
+    "type": "ios-oss",
+    "versionFile": "Sources/WDOConstants.swift"
   },
   "scriptVersion": 2,
   "devVersion": "0.0.1-dev",
   "files": [
+    {
+      "description": "SDK version constant.",
+      "path": "Sources/WDOConstants.swift",
+      "type": "version_replace",
+      "match": "sdkVersionName = \"%VERSION%\"",
+      "devChange": true
+    },
     {
       "description": "Changelog for the Wultra documentation.",
       "path": "docs/Changelog.md",
