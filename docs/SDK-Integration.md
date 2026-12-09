@@ -40,13 +40,9 @@ let package = Package(
 )
 ```
 
-## Cocoapods
+## CocoaPods
 
-Add the following dependencies to your Podfile:
-
-```rb
-pod 'WultraDigitalOnboarding'
-```
+> CocoaPods integration is no longer available due to the fact that the project is in maintenance mode. Please migrate to Swift Package Manager.
 
 ## Demo endpoints (`getOTP`)
 
@@ -60,9 +56,7 @@ retrieve the OTP directly, without waiting for an SMS or email. These are guarde
 
 ### Swift Package Manager
 
-Unlike CocoaPods, SPM has no `post_install` hook to inject a compilation flag into a
-dependency, and compilation conditions never propagate from your app to a package's target.
-Instead, the flag is exposed as a **package trait** named `ENABLE_ONBOARDING_DEMO`. Enable it
+Compilation conditions never propagate from your app to a package's target, so the flag is exposed as a **package trait** named `ENABLE_ONBOARDING_DEMO`. Enable it
 on the dependency (this works in any build configuration, not just `debug`):
 
 ```swift
@@ -77,22 +71,6 @@ dependencies: [
 
 If you add the SDK through the Xcode UI, enable the `ENABLE_ONBOARDING_DEMO` trait in the
 package dependency's trait selection (Xcode 16.3+).
-
-### CocoaPods
-
-Keep enabling the flag from your `Podfile` `post_install` hook, for example:
-
-```rb
-post_install do |installer|
-  installer.pods_project.targets.each do |target|
-    next unless target.name == 'WultraDigitalOnboarding'
-    target.build_configurations.each do |config|
-      config.build_settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] ||= '$(inherited)'
-      config.build_settings['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] << ' ENABLE_ONBOARDING_DEMO'
-    end
-  end
-end
-```
 
 ## Async/Await
 

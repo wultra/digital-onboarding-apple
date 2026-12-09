@@ -4,16 +4,16 @@
   "library": {
     "name": "digital-onboarding-apple",
     "type": "ios-oss",
-    "podspec": "WultraDigitalOnboarding.podspec"
+    "versionFile": "Sources/WDOConstants.swift"
   },
   "scriptVersion": 2,
   "devVersion": "0.0.1-dev",
   "files": [
     {
-      "description": "Cocoapods definition file.",
-      "path": "WultraDigitalOnboarding.podspec",
+      "description": "SDK version constant.",
+      "path": "Sources/WDOConstants.swift",
       "type": "version_replace",
-      "match": "\n  s.version               = '%VERSION%'\n",
+      "match": "sdkVersionName = \"%VERSION%\"",
       "devChange": true
     },
     {
