@@ -30,15 +30,19 @@ private final class FakeBackend: PresenceCheckBackend {
     var initResult: Result<[String: Any], Error> = .success(["iProovVerificationToken": "token"])
     var submitResult: Result<WDOVerificationService.Success, Error> = .success(.init(.processing(.verifyingPresence)))
     var submitCount = 0
+    var initProcessIds: [String] = []
+    var submitProcessIds: [String] = []
     var onInit: (() -> Void)?
 
-    func presenceCheckInit() async throws -> [String: Any] {
+    func presenceCheckInit(processId: String) async throws -> [String: Any] {
+        initProcessIds.append(processId)
         onInit?()
         return try initResult.get()
     }
 
-    func presenceCheckSubmit() async throws -> WDOVerificationService.Success {
+    func presenceCheckSubmit(processId: String) async throws -> WDOVerificationService.Success {
         submitCount += 1
+        submitProcessIds.append(processId)
         return try submitResult.get()
     }
 }
@@ -229,6 +233,72 @@ struct PresenceCheckRunnerTests {
         _ = try await run(backend: backend, provider: provider, recorder: StatusRecorder())
 
         #expect(provider.launchedURL?.absoluteString == "wss://custom.example.com/ws")
+    }
+
+    @Test
+    func `supplied but invalid streaming URL is rejected instead of falling back`() async {
+        let backend = FakeBackend()
+        let provider = FakeProvider()
+        backend.initResult = .success(["iProovVerificationToken": "token", "iProovStreamingURL": "wss://["])
+        await expectFailure(.invalidStreamingURL, recorder: StatusRecorder(), backend: backend, provider: provider)
+        #expect(provider.emit == nil)
+
+        backend.initResult = .success(["iProovVerificationToken": "token", "iProovStreamingURL": 42])
+        await expectFailure(.invalidStreamingURL, recorder: StatusRecorder(), backend: backend, provider: provider)
+    }
+
+    @Test
+    func `init and submit are bound to the captured process`() async throws {
+        let backend = FakeBackend()
+        let provider = FakeProvider()
+        provider.scriptedEvents = [.success]
+
+        _ = try await run(backend: backend, provider: provider, recorder: StatusRecorder())
+
+        #expect(backend.initProcessIds == ["process-1"])
+        #expect(backend.submitProcessIds == ["process-1"])
+    }
+
+    @Test
+    func `cancellation during a failing init reports cancellation`() async {
+        let backend = FakeBackend()
+        backend.initResult = .failure(FakeError())
+        let provider = FakeProvider()
+        let recorder = StatusRecorder()
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await run(backend: backend, provider: provider, recorder: recorder)
+        }
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError")
+        } catch is CancellationError {
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+        #expect(provider.emit == nil)
+    }
+
+    @Test
+    func `cancellation wins over a vendor event delivered before the cancel is processed`() async {
+        let backend = FakeBackend()
+        let provider = FakeProvider()
+        let recorder = StatusRecorder()
+
+        let task = Task { try await run(backend: backend, provider: provider, recorder: recorder) }
+        while provider.emit == nil { await Task.yield() }
+        task.cancel()
+        provider.emit?(.error(FakeError())) // no yield since cancel(), the cancellation handler has not run yet
+
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError")
+        } catch is CancellationError {
+        } catch {
+            Issue.record("Unexpected error \(error)")
+        }
+        #expect(backend.submitCount == 0)
     }
 
     @Test

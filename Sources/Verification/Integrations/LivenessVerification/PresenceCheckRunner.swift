@@ -57,8 +57,9 @@ final class PresenceCheckRunner {
         progressCallback?(.retrievingToken)
         let attributes: [String: Any]
         do {
-            attributes = try await backend.presenceCheckInit()
+            attributes = try await backend.presenceCheckInit(processId: processId)
         } catch {
+            try Self.throwIfCancelled(progressCallback)
             D.error("Presence check initialization failed: \(error)")
             throw fail(.tokenRetrievalFailed, error)
         }
@@ -69,7 +70,11 @@ final class PresenceCheckRunner {
         }
 
         var url = configuration.url
-        if let serverURL = (attributes[Self.streamingURLKey] as? String).flatMap({ URL(string: $0) }) {
+        if let supplied = attributes[Self.streamingURLKey] {
+            // A supplied URL is never silently replaced by the configured one
+            guard let string = supplied as? String, let serverURL = URL(string: string) else {
+                throw fail(.invalidStreamingURL)
+            }
             url = serverURL
         }
         guard url.scheme?.lowercased() == "wss", let host = url.host, !host.isEmpty else {
@@ -87,6 +92,7 @@ final class PresenceCheckRunner {
                 progressCallback: progressCallback
             )
         } catch let error as WDOPresenceCheckError {
+            try Self.throwIfCancelled(progressCallback)
             if error.reason == .userCancelled {
                 throw error // `.userCancel` status was already reported
             }
@@ -103,7 +109,7 @@ final class PresenceCheckRunner {
         }
         progressCallback?(.uploadingConfirmation)
         do {
-            let result = try await backend.presenceCheckSubmit()
+            let result = try await backend.presenceCheckSubmit(processId: processId)
             progressCallback?(.finished)
             return result
         } catch {

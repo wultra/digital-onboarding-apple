@@ -53,8 +53,8 @@ protocol PresenceCheckBackend {
     var presenceCheckProcessId: String? { get }
     /// `true` when the verification is currently in the `presenceCheck` state.
     var isInPresenceCheckState: Bool { get }
-    func presenceCheckInit() async throws -> [String: Any]
-    func presenceCheckSubmit() async throws -> WDOVerificationService.Success
+    func presenceCheckInit(processId: String) async throws -> [String: Any]
+    func presenceCheckSubmit(processId: String) async throws -> WDOVerificationService.Success
 }
 
 #endif
