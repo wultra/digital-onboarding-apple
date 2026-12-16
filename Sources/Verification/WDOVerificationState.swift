@@ -41,12 +41,20 @@ public enum WDOVerificationState: CustomStringConvertible {
     /// The next step should be calling the `status`.
     case processing(_ item: ProcessingItem)
     
+    #if ENABLE_LIVENESS_VERIFICATION
+    /// The user should be presented with a presence check.
+    ///
+    /// The next step should be calling `WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)`,
+    /// which performs the whole presence check. Note that this method won't change the status, call `status` afterwards.
+    case presenceCheck
+    #else
     /// The user should be presented with a presence check.
     /// Presence check is handled by third-party SDK based on the project setup.
     ///
     /// The next step should be calling the `presenceCheckInit` to start the check and `presenceCheckSubmit` to
     /// mark it finished  Note that these methods won't change the status and it's up to the app to handle the process of the presence check.
     case presenceCheck
+    #endif
     
     /// Show enter OTP screen with resend button.
     ///

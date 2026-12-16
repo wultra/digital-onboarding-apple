@@ -38,7 +38,7 @@ public class WDOVerificationService: WDOBaseService {
 
     // MARK: - Private properties
 
-    private var lastStatus: IdentityStatusResponse?
+    private(set) var lastStatus: IdentityStatusResponse?
     // Cache key is scoped to the current process ID for isolation between processes.
     private var keychainKey: String? {
         guard let processId = lastStatus?.processId else { return nil }
@@ -67,6 +67,10 @@ public class WDOVerificationService: WDOBaseService {
             }
         }
     }
+    
+    #if ENABLE_LIVENESS_VERIFICATION
+    let presenceCheckRunner = PresenceCheckRunner()
+    #endif
     
     // MARK: - Public API
     
@@ -417,10 +421,21 @@ public class WDOVerificationService: WDOBaseService {
         }
     }
     
+    #if ENABLE_LIVENESS_VERIFICATION
+    // Used internally by `startPresenceCheck`.
+    func presenceCheckInit(completion: @escaping (Result<[String: Any], Fail>) -> Void) {
+        presenceCheckInitImpl(completion: completion)
+    }
+    #else
     /// Initiates the presence check. This returns attributes that are needed to start the 3rd party SDK (if needed).
     ///
     /// - Parameter completion: Callback with the result.
     public func presenceCheckInit(completion: @escaping (Result<[String: Any], Fail>) -> Void) {
+        presenceCheckInitImpl(completion: completion)
+    }
+    #endif
+    
+    private func presenceCheckInitImpl(completion: @escaping (Result<[String: Any], Fail>) -> Void) {
         
         D.debug("Initiating presence check.")
         
@@ -443,10 +458,21 @@ public class WDOVerificationService: WDOBaseService {
         }
     }
     
+    #if ENABLE_LIVENESS_VERIFICATION
+    // Used internally by `startPresenceCheck`.
+    func presenceCheckSubmit(completion: @escaping (Result<Success, Fail>) -> Void) {
+        presenceCheckSubmitImpl(completion: completion)
+    }
+    #else
     /// Call when presence check was finished in the 3rd party SDK.
     ///
     /// - Parameter completion: Callback with the result.
     public func presenceCheckSubmit(completion: @escaping (Result<Success, Fail>) -> Void) {
+        presenceCheckSubmitImpl(completion: completion)
+    }
+    #endif
+    
+    private func presenceCheckSubmitImpl(completion: @escaping (Result<Success, Fail>) -> Void) {
         
         D.debug("Marking presence check finished.")
         
@@ -1170,6 +1196,25 @@ public extension WDOVerificationService {
         }
     }
     
+    #if ENABLE_LIVENESS_VERIFICATION
+    // Used internally by `startPresenceCheck`.
+    internal func presenceCheckInit() async throws -> [String: Any] {
+        return try await withCheckedThrowingContinuation { cont in
+            presenceCheckInit { result in
+                cont.resume(with: result)
+            }
+        }
+    }
+    
+    // Used internally by `startPresenceCheck`.
+    internal func presenceCheckSubmit() async throws -> Success {
+        return try await withCheckedThrowingContinuation { cont in
+            presenceCheckSubmit { result in
+                cont.resume(with: result)
+            }
+        }
+    }
+    #else
     /// Initiates the presence check. This returns attributes that are needed to start the 3rd party SDK (if needed).
     ///
     ///  - returns: Map of attributes required for presence check init.
@@ -1193,6 +1238,7 @@ public extension WDOVerificationService {
             }
         }
     }
+    #endif
     
     /// Verification restart. When successfully called, intro screen should be presented.
     ///
