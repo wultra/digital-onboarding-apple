@@ -1186,8 +1186,7 @@ public extension WDOVerificationService {
         }
     }
     
-    #if ENABLE_LIVENESS_VERIFICATION
-    // Used internally by `startPresenceCheck`.
+    // Used internally by `startPresenceCheck` (and by tests).
     internal func presenceCheckInit(processId: String) async throws -> [String: Any] {
         return try await withCheckedThrowingContinuation { cont in
             presenceCheckInit(processId: processId) { result in
@@ -1196,7 +1195,7 @@ public extension WDOVerificationService {
         }
     }
     
-    // Used internally by `startPresenceCheck`.
+    // Used internally by `startPresenceCheck` (and by tests).
     internal func presenceCheckSubmit(processId: String) async throws -> Success {
         return try await withCheckedThrowingContinuation { cont in
             presenceCheckSubmit(processId: processId) { result in
@@ -1204,7 +1203,8 @@ public extension WDOVerificationService {
             }
         }
     }
-    #else
+    
+    #if !ENABLE_LIVENESS_VERIFICATION
     /// Initiates the presence check. This returns attributes that are needed to start the 3rd party SDK (if needed).
     ///
     ///  - returns: Map of attributes required for presence check init.

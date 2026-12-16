@@ -96,6 +96,7 @@ private final class PresenterDelegate: NSObject, IProovPresentationDelegate {
             completion?()
             return
         }
+        iProovViewController.modalPresentationStyle = .fullScreen // iProov pauses the capture when shown as a sheet
         top.present(iProovViewController, animated: true, completion: completion)
     }
 
