@@ -3,6 +3,12 @@
 ## TBA
 
 - **⚠️ BREAKING**: Removed CocoaPods integration (podspec). CocoaPods integration is no longer available due to the fact that the project is in maintenance mode. Please migrate to Swift Package Manager.
+- **⚠️ BREAKING**: Raised the minimum supported iOS version from 15 to 16 and Swift Package Manager tools version to `6.2`.
+- Added optional integrated Signicat ReadID NFC document scanning behind the opt-in `ENABLE_NFC_SCANNING` Swift Package Manager trait (`WDOVerificationService.startNFCScan(...)`, `WDONFCScanConfiguration`, `WDONFCScanStatus`, `WDONFCScanError`).
+- Fixed document status resolution in `WDOVerificationScanProcess` and `WDOVerificationService.status()` to handle nullable `filename`, optional `country`, `FAILED` document status without error messages, and latest-attempt deduplication across retries.
+
+## 4.0.0
+
 - **⚠️ BREAKING**: Raised the minimum supported iOS version from 13 to 15 (required by the PowerAuth mobile SDK dependencies and Xcode 27).
 - **⚠️ BREAKING**: Upgraded to **PowerAuth mobile SDK `2.1.x`** and **WultraPowerAuthNetworking `3.0.x`**.
 

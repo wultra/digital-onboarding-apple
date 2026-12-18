@@ -1037,3 +1037,87 @@ struct ConfigurationDocumentSelectionTests {
         #expect(selected.contains { $0.type == "PASSPORT" })
     }
 }
+
+// MARK: - CancellableAsyncOperation Tests
+
+@MainActor
+struct CancellableAsyncOperationTests {
+
+    @Test
+    func `start runs on main thread and returns delivered value`() async throws {
+        var ranOnMainThread = false
+        let value: Int = try await CancellableAsyncOperation.run { done in
+            MainActor.assertIsolated()
+            ranOnMainThread = Thread.isMainThread
+            done(42)
+            return nil
+        }
+        #expect(ranOnMainThread)
+        #expect(value == 42)
+    }
+
+    @Test
+    func `task cancellation cancels operation and ignores late completion`() async throws {
+        let operation = BlockOperation {}
+        var savedDone: ((Int) -> Void)?
+
+        let task = Task { @MainActor in
+            try await CancellableAsyncOperation.run { (done: @escaping (Int) -> Void) in
+                savedDone = done
+                return operation
+            }
+        }
+
+        await Task.yield()
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError")
+        } catch is CancellationError {
+            #expect(operation.isCancelled)
+        }
+
+        // Late completion after cancellation must be a safe no-op.
+        savedDone?(99)
+    }
+
+    @Test
+    func `pre-cancelled task throws CancellationError without calling start`() async throws {
+        var startCalled = false
+        let task = Task { @MainActor in
+            try await CancellableAsyncOperation.run { (done: @escaping (Int) -> Void) in
+                startCalled = true
+                done(1)
+                return nil
+            }
+        }
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            Issue.record("Expected CancellationError")
+        } catch is CancellationError {
+            #expect(!startCalled)
+        }
+    }
+
+    @Test
+    func `runResult unwraps success and throws failure`() async throws {
+        let ok: String = try await CancellableAsyncOperation.runResult { (done: @escaping (Result<String, SimpleError>) -> Void) in
+            done(.success("ok"))
+            return nil
+        }
+        #expect(ok == "ok")
+
+        do {
+            let _: String = try await CancellableAsyncOperation.runResult { (done: @escaping (Result<String, SimpleError>) -> Void) in
+                done(.failure(SimpleError("boom")))
+                return nil
+            }
+            Issue.record("Expected SimpleError")
+        } catch let error as SimpleError {
+            #expect(error.localizedDescription == "boom")
+        }
+    }
+}

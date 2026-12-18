@@ -8,17 +8,27 @@
 
 /* Begin PBXBuildFile section */
 		3B2102B681E57F2E3A717AE4 /* PowerAuth2 in Frameworks */ = {isa = PBXBuildFile; productRef = 7C3470AEF93C0ED80784EE40 /* PowerAuth2 */; };
+		45C6095D3C9F47A2B59CFB79 /* PowerAuth2 in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 7C3470AEF93C0ED80784EE40 /* PowerAuth2 */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		8F25D04FA22C14A2822B1D1D /* WultraPowerAuthNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = BED53C8EC722840BF0F049B3 /* WultraPowerAuthNetworking */; };
 		A1A947463E9A6CDE97568C6F /* WultraPowerAuthNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = 531F4175B8D783786F555663 /* WultraPowerAuthNetworking */; };
 		B259E92F39C68E8F2A54882F /* PowerAuth2 in Frameworks */ = {isa = PBXBuildFile; productRef = 663BAE239EDF72EF7C3A9F43 /* PowerAuth2 */; };
 		BB4ECFE57FFE49BC106738CD /* WultraPowerAuthNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = 42C3D0733A8A98AFB6CBC562 /* WultraPowerAuthNetworking */; };
 		CC57FD4678A2E8C523BDA6AD /* PowerAuth2 in Frameworks */ = {isa = PBXBuildFile; productRef = 4540565FD4CA9E55FF63D63B /* PowerAuth2 */; };
+		D10300212F80000100000001 /* WDONFCScanConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300112F80000100000001 /* WDONFCScanConfiguration.swift */; };
+		D10300222F80000100000001 /* WDONFCScanStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300122F80000100000001 /* WDONFCScanStatus.swift */; };
+		D10300232F80000100000001 /* WDONFCScanError.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300132F80000100000001 /* WDONFCScanError.swift */; };
+		D10300242F80000100000001 /* ReadIDNFCScanningAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300142F80000100000001 /* ReadIDNFCScanningAdapter.swift */; };
+		D10300252F80000100000001 /* WDOVerificationService+NFCScanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300152F80000100000001 /* WDOVerificationService+NFCScanning.swift */; };
+		D10300262F80000100000001 /* NFCScanBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300162F80000100000001 /* NFCScanBackend.swift */; };
+		D10300272F80000100000001 /* VerificationFlowState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300172F80000100000001 /* VerificationFlowState.swift */; };
+		D10300282F80000100000001 /* CancellableAsyncOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10300182F80000100000001 /* CancellableAsyncOperation.swift */; };
+		D10300342F80000100000001 /* ReadIDUICS in Frameworks */ = {isa = PBXBuildFile; productRef = D10300312F80000100000001 /* ReadIDUICS */; };
+		D10300352F80000100000001 /* ReadIDUICS in Frameworks */ = {isa = PBXBuildFile; productRef = D10300322F80000100000001 /* ReadIDUICS */; };
+		D10300362F80000100000001 /* ReadIDUICS in Frameworks */ = {isa = PBXBuildFile; productRef = D10300332F80000100000001 /* ReadIDUICS */; };
 		DC27FCA32F7BE5AF00D76F21 /* WDOBaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC27FCA22F7BE5AA00D76F21 /* WDOBaseService.swift */; };
 		DC316C5A2F2CD9EB0046F169 /* WultraDigitalOnboarding.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DC75BB8E2A151FEB009C2901 /* WultraDigitalOnboarding.framework */; };
 		DC4030212F47C038007755BE /* WultraDigitalOnboarding.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DC75BB8E2A151FEB009C2901 /* WultraDigitalOnboarding.framework */; };
 		DC4030222F47C038007755BE /* WultraDigitalOnboarding.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = DC75BB8E2A151FEB009C2901 /* WultraDigitalOnboarding.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		45C6095D3C9F47A2B59CFB79 /* PowerAuth2 in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 7C3470AEF93C0ED80784EE40 /* PowerAuth2 */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		F606597DF03B4780A51D0DB8 /* WultraPowerAuthNetworking in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 42C3D0733A8A98AFB6CBC562 /* WultraPowerAuthNetworking */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		DC75BBAF2A1521B0009C2901 /* WDOLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC75BB9B2A1521B0009C2901 /* WDOLogger.swift */; };
 		DC75BBB02A1521B0009C2901 /* KeychainWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC75BB9C2A1521B0009C2901 /* KeychainWrapper.swift */; };
 		DC75BBB12A1521B0009C2901 /* WDOVerificationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC75BB9E2A1521B0009C2901 /* WDOVerificationState.swift */; };
@@ -35,9 +45,11 @@
 		DC75BBBD2A1521B0009C2901 /* WDOActivationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC75BBAD2A1521B0009C2901 /* WDOActivationService.swift */; };
 		DC75BBBE2A1521B0009C2901 /* PowerAuthExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC75BBAE2A1521B0009C2901 /* PowerAuthExtensions.swift */; };
 		DC75BBCF2A152855009C2901 /* WDODocumentFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC75BBCE2A152855009C2901 /* WDODocumentFile.swift */; };
+		DC7C7F6430D4430F00EE6AD8 /* NFCScanningController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC7C7F6330D4430F00EE6AD8 /* NFCScanningController.swift */; };
 		EAB4E7AE2ED882C6008BBDBF /* WDOConfigurationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB4E7AC2ED882C6008BBDBF /* WDOConfigurationService.swift */; };
 		EABE7CBD2F0E6B5A006D1232 /* ConsentObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = EABE7CBC2F0E6B5A006D1232 /* ConsentObjects.swift */; };
 		EAC82D282F3B7ADD0086AC8C /* WDOConfigurationObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC82D272F3B7ADD0086AC8C /* WDOConfigurationObjects.swift */; };
+		F606597DF03B4780A51D0DB8 /* WultraPowerAuthNetworking in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 42C3D0733A8A98AFB6CBC562 /* WultraPowerAuthNetworking */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -81,6 +93,14 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D10300112F80000100000001 /* WDONFCScanConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDONFCScanConfiguration.swift; sourceTree = "<group>"; };
+		D10300122F80000100000001 /* WDONFCScanStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDONFCScanStatus.swift; sourceTree = "<group>"; };
+		D10300132F80000100000001 /* WDONFCScanError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDONFCScanError.swift; sourceTree = "<group>"; };
+		D10300142F80000100000001 /* ReadIDNFCScanningAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadIDNFCScanningAdapter.swift; sourceTree = "<group>"; };
+		D10300152F80000100000001 /* WDOVerificationService+NFCScanning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WDOVerificationService+NFCScanning.swift"; sourceTree = "<group>"; };
+		D10300162F80000100000001 /* NFCScanBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCScanBackend.swift; sourceTree = "<group>"; };
+		D10300172F80000100000001 /* VerificationFlowState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerificationFlowState.swift; sourceTree = "<group>"; };
+		D10300182F80000100000001 /* CancellableAsyncOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CancellableAsyncOperation.swift; sourceTree = "<group>"; };
 		DC27FCA22F7BE5AA00D76F21 /* WDOBaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDOBaseService.swift; sourceTree = "<group>"; };
 		DC316C562F2CD9EB0046F169 /* WultraDigitalOnboardingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WultraDigitalOnboardingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DC402FEF2F45C247007755BE /* WDOHostApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WDOHostApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -101,34 +121,15 @@
 		DC75BBAD2A1521B0009C2901 /* WDOActivationService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WDOActivationService.swift; sourceTree = "<group>"; };
 		DC75BBAE2A1521B0009C2901 /* PowerAuthExtensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PowerAuthExtensions.swift; sourceTree = "<group>"; };
 		DC75BBCE2A152855009C2901 /* WDODocumentFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDODocumentFile.swift; sourceTree = "<group>"; };
+		DC7C7F6330D4430F00EE6AD8 /* NFCScanningController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCScanningController.swift; sourceTree = "<group>"; };
 		EAB4E7AC2ED882C6008BBDBF /* WDOConfigurationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDOConfigurationService.swift; sourceTree = "<group>"; };
 		EABE7CBC2F0E6B5A006D1232 /* ConsentObjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentObjects.swift; sourceTree = "<group>"; };
 		EAC82D272F3B7ADD0086AC8C /* WDOConfigurationObjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDOConfigurationObjects.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		DC316C572F2CD9EB0046F169 /* WultraDigitalOnboardingTests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = WultraDigitalOnboardingTests;
-			sourceTree = "<group>";
-		};
-		DC402FF02F45C247007755BE /* WDOHostApp */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
-			path = WDOHostApp;
-			sourceTree = "<group>";
-		};
+		DC316C572F2CD9EB0046F169 /* WultraDigitalOnboardingTests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = WultraDigitalOnboardingTests; sourceTree = "<group>"; };
+		DC402FF02F45C247007755BE /* WDOHostApp */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = WDOHostApp; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -139,6 +140,7 @@
 				DC316C5A2F2CD9EB0046F169 /* WultraDigitalOnboarding.framework in Frameworks */,
 				CC57FD4678A2E8C523BDA6AD /* PowerAuth2 in Frameworks */,
 				8F25D04FA22C14A2822B1D1D /* WultraPowerAuthNetworking in Frameworks */,
+				D10300352F80000100000001 /* ReadIDUICS in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -149,6 +151,7 @@
 				DC4030212F47C038007755BE /* WultraDigitalOnboarding.framework in Frameworks */,
 				3B2102B681E57F2E3A717AE4 /* PowerAuth2 in Frameworks */,
 				BB4ECFE57FFE49BC106738CD /* WultraPowerAuthNetworking in Frameworks */,
+				D10300362F80000100000001 /* ReadIDUICS in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -158,12 +161,35 @@
 			files = (
 				B259E92F39C68E8F2A54882F /* PowerAuth2 in Frameworks */,
 				A1A947463E9A6CDE97568C6F /* WultraPowerAuthNetworking in Frameworks */,
+				D10300342F80000100000001 /* ReadIDUICS in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		D10300012F80000100000001 /* Integrations */ = {
+			isa = PBXGroup;
+			children = (
+				D10300022F80000100000001 /* NFCScanning */,
+			);
+			path = Integrations;
+			sourceTree = "<group>";
+		};
+		D10300022F80000100000001 /* NFCScanning */ = {
+			isa = PBXGroup;
+			children = (
+				D10300112F80000100000001 /* WDONFCScanConfiguration.swift */,
+				D10300122F80000100000001 /* WDONFCScanStatus.swift */,
+				D10300132F80000100000001 /* WDONFCScanError.swift */,
+				D10300152F80000100000001 /* WDOVerificationService+NFCScanning.swift */,
+				D10300162F80000100000001 /* NFCScanBackend.swift */,
+				DC7C7F6330D4430F00EE6AD8 /* NFCScanningController.swift */,
+				D10300142F80000100000001 /* ReadIDNFCScanningAdapter.swift */,
+			);
+			path = NFCScanning;
+			sourceTree = "<group>";
+		};
 		DC75BB842A151FEB009C2901 = {
 			isa = PBXGroup;
 			children = (
@@ -197,7 +223,9 @@
 		DC75BB9D2A1521B0009C2901 /* Verification */ = {
 			isa = PBXGroup;
 			children = (
+				D10300012F80000100000001 /* Integrations */,
 				DC75BBA02A1521B0009C2901 /* WDOVerificationService.swift */,
+				D10300172F80000100000001 /* VerificationFlowState.swift */,
 				DC75BB9E2A1521B0009C2901 /* WDOVerificationState.swift */,
 				DC75BB9F2A1521B0009C2901 /* WDOVerificationScanProcess.swift */,
 				DC75BBCE2A152855009C2901 /* WDODocumentFile.swift */,
@@ -247,6 +275,7 @@
 			children = (
 				DC75BB9C2A1521B0009C2901 /* KeychainWrapper.swift */,
 				DC75BBAB2A1521B0009C2901 /* Utils.swift */,
+				D10300182F80000100000001 /* CancellableAsyncOperation.swift */,
 			);
 			path = Other;
 			sourceTree = "<group>";
@@ -317,6 +346,7 @@
 			packageProductDependencies = (
 				4540565FD4CA9E55FF63D63B /* PowerAuth2 */,
 				BED53C8EC722840BF0F049B3 /* WultraPowerAuthNetworking */,
+				D10300322F80000100000001 /* ReadIDUICS */,
 			);
 			productName = WultraDigitalOnboardingTests;
 			productReference = DC316C562F2CD9EB0046F169 /* WultraDigitalOnboardingTests.xctest */;
@@ -343,6 +373,7 @@
 			packageProductDependencies = (
 				7C3470AEF93C0ED80784EE40 /* PowerAuth2 */,
 				42C3D0733A8A98AFB6CBC562 /* WultraPowerAuthNetworking */,
+				D10300332F80000100000001 /* ReadIDUICS */,
 			);
 			productName = WDOHostApp;
 			productReference = DC402FEF2F45C247007755BE /* WDOHostApp.app */;
@@ -366,6 +397,7 @@
 			packageProductDependencies = (
 				663BAE239EDF72EF7C3A9F43 /* PowerAuth2 */,
 				531F4175B8D783786F555663 /* WultraPowerAuthNetworking */,
+				D10300312F80000100000001 /* ReadIDUICS */,
 			);
 			productName = WultraDigitalOnboarding;
 			productReference = DC75BB8E2A151FEB009C2901 /* WultraDigitalOnboarding.framework */;
@@ -405,6 +437,7 @@
 			packageReferences = (
 				5DB191BE638C126A9FD19EB8 /* XCRemoteSwiftPackageReference "powerauth-mobile-sdk" */,
 				A3060C6A5F5ACE1043EB11ED /* XCRemoteSwiftPackageReference "networking-apple" */,
+				D10300302F80000100000001 /* XCRemoteSwiftPackageReference "ui" */,
 			);
 			productRefGroup = DC75BB8F2A151FEB009C2901 /* Products */;
 			projectDirPath = "";
@@ -498,10 +531,19 @@
 				DC27FCA32F7BE5AF00D76F21 /* WDOBaseService.swift in Sources */,
 				DC75BBB72A1521B0009C2901 /* OnboardingObjects.swift in Sources */,
 				DC75BBB92A1521B0009C2901 /* DemoEndpoints.swift in Sources */,
+				DC7C7F6430D4430F00EE6AD8 /* NFCScanningController.swift in Sources */,
 				DC75BBB82A1521B0009C2901 /* WDOError.swift in Sources */,
 				DC75BBB22A1521B0009C2901 /* WDOVerificationScanProcess.swift in Sources */,
 				DC75BBB02A1521B0009C2901 /* KeychainWrapper.swift in Sources */,
 				DC75BBB52A1521B0009C2901 /* Endpoints.swift in Sources */,
+				D10300212F80000100000001 /* WDONFCScanConfiguration.swift in Sources */,
+				D10300222F80000100000001 /* WDONFCScanStatus.swift in Sources */,
+				D10300232F80000100000001 /* WDONFCScanError.swift in Sources */,
+				D10300242F80000100000001 /* ReadIDNFCScanningAdapter.swift in Sources */,
+				D10300262F80000100000001 /* NFCScanBackend.swift in Sources */,
+				D10300252F80000100000001 /* WDOVerificationService+NFCScanning.swift in Sources */,
+				D10300272F80000100000001 /* VerificationFlowState.swift in Sources */,
+				D10300282F80000100000001 /* CancellableAsyncOperation.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -542,7 +584,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wultra.WultraDigitalOnboardingTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) ENABLE_ONBOARDING_DEMO";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) ENABLE_ONBOARDING_DEMO ENABLE_NFC_SCANNING";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
@@ -606,7 +648,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wultra.WDOHostApp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) ENABLE_ONBOARDING_DEMO";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited) ENABLE_ONBOARDING_DEMO ENABLE_NFC_SCANNING";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -710,7 +752,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG ENABLE_ONBOARDING_DEMO";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG ENABLE_ONBOARDING_DEMO ENABLE_NFC_SCANNING";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
@@ -789,7 +831,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -822,7 +864,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -887,7 +929,7 @@
 			repositoryURL = "https://github.com/wultra/powerauth-mobile-sdk.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = "2.1.0";
+				minimumVersion = 2.1.0;
 			};
 		};
 		A3060C6A5F5ACE1043EB11ED /* XCRemoteSwiftPackageReference "networking-apple" */ = {
@@ -895,7 +937,15 @@
 			repositoryURL = "https://github.com/wultra/networking-apple.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = "3.0.0";
+				minimumVersion = 3.0.0;
+			};
+		};
+		D10300302F80000100000001 /* XCRemoteSwiftPackageReference "ui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = readid.ui;
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 4.133.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -930,6 +980,21 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A3060C6A5F5ACE1043EB11ED /* XCRemoteSwiftPackageReference "networking-apple" */;
 			productName = WultraPowerAuthNetworking;
+		};
+		D10300312F80000100000001 /* ReadIDUICS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10300302F80000100000001 /* XCRemoteSwiftPackageReference "ui" */;
+			productName = ReadIDUICS;
+		};
+		D10300322F80000100000001 /* ReadIDUICS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10300302F80000100000001 /* XCRemoteSwiftPackageReference "ui" */;
+			productName = ReadIDUICS;
+		};
+		D10300332F80000100000001 /* ReadIDUICS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D10300302F80000100000001 /* XCRemoteSwiftPackageReference "ui" */;
+			productName = ReadIDUICS;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

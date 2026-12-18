@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- iOS 15.0+
-- Xcode 16.3+ (Swift Package Manager integration uses [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md), which require the Swift 6.1 toolchain)
+- iOS 16.0+
+- Swift tools 6.2+; Xcode 26.4+ for configuring [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md) in the Xcode UI
 - [PowerAuth Mobile SDK](https://github.com/wultra/powerauth-mobile-sdk) needs to be available in your project
 - [Enrollment Onboarding Server](https://developers.wultra.com/components/enrollment-server/develop/documentation/onboarding/index)
 
@@ -14,12 +14,12 @@ Add `https://github.com/wultra/digital-onboarding-apple` repository as a package
 Alternatively, you can add the dependency manually. For example:
 
 ```swift
-// swift-tools-version:6.1
+// swift-tools-version:6.2
 import PackageDescription
 let package = Package(
     name: "YourLibrary",
     platforms: [
-        .iOS(.v15)
+        .iOS(.v16)
     ],
     products: [
         .library(
@@ -70,7 +70,63 @@ dependencies: [
 ```
 
 If you add the SDK through the Xcode UI, enable the `ENABLE_ONBOARDING_DEMO` trait in the
-package dependency's trait selection (Xcode 16.3+).
+package dependency's trait selection.
+
+## Integrated NFC Document Scanning (`ENABLE_NFC_SCANNING`)
+
+The SDK provides an optional, opt-in NFC document scanning integration gated by the `ENABLE_NFC_SCANNING` Swift Package Manager trait. When this trait is disabled (default), the underlying scanning SDK is not linked into your application.
+
+<!-- begin box warning -->
+Integrated NFC document scanning is powered by **Signicat ReadID** (`readid.ui`), distributed via a private **AWS CodeArtifact** Swift package registry. Before enabling the `ENABLE_NFC_SCANNING` trait, you must obtain AWS credentials from Signicat and configure Swift Package Manager to access Signicat's registry. See [Signicat ReadID AWS CodeArtifact Setup](Signicat-ReadID-Setup.md).
+<!-- end -->
+
+### 1. Enable the `ENABLE_NFC_SCANNING` Trait
+
+```swift
+dependencies: [
+    .package(
+        url: "https://github.com/wultra/digital-onboarding-apple.git",
+        from: "VERSION_DEFINITION",
+        traits: [.defaults, "ENABLE_NFC_SCANNING"]
+    )
+]
+```
+
+In Xcode, enable `ENABLE_NFC_SCANNING` in the package dependency's trait settings. This exposes `startNFCScan` for the entire dependency graph. See [Scanning a document](Verifying-User.md#scanning-a-document).
+
+### 2. Host App Entitlements and `Info.plist`
+
+Add the **Near Field Communication Tag Reading** capability to your app target (`com.apple.developer.nfc.readersession.formats`):
+
+```xml
+<key>com.apple.developer.nfc.readersession.formats</key>
+<array>
+    <string>TAG</string>
+    <string>PACE</string>
+</array>
+```
+
+> Including `PACE` is required on iOS 16+ to read PACE-only EU national identity cards (for example French IDs issued from 2021 and Slovak IDs issued from 2022).
+
+Add the following keys to your app's `Info.plist`:
+
+```xml
+<key>NFCReaderUsageDescription</key>
+<string>Used to read the NFC chip in your identity document.</string>
+<key>NSCameraUsageDescription</key>
+<string>Used to scan the machine-readable zone on your identity document.</string>
+<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+<array>
+    <string>A0000002471001</string>
+    <string>A00000045645444C2D3031</string>
+</array>
+```
+
+### 3. Styling, Orientation, and Privacy Manifest
+
+- **UI styling and localization**: Pass a custom `WDONFCScanConfiguration` with `uiResources.customBundle` / `uiResources.customStringTableName`, or set dynamic colors (`uiResources.colors`), images (`uiResources.images`), fonts, and layout metrics directly.
+- **Screen orientation**: Control orientation via `configuration.options.screenOrientation` (`.portraitOnly`, `.landscapeOnly`, `.allowAll`, `.inherit`).
+- **Privacy manifest**: The underlying `ReadID_UI.xcframework` ships its own `PrivacyInfo.xcprivacy` manifest automatically.
 
 ## Async/Await
 

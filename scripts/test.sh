@@ -16,6 +16,8 @@ function getSimulatorDestination {
 }
 
 CONFIG_JSON=""
+ENABLE_NFC=false
+UNIT_ONLY=false
 
 # Parse parameters of this script
 while [[ $# -gt 0 ]]
@@ -24,6 +26,18 @@ do
 		-config)
 			CONFIG_JSON="$2"
 			shift
+			shift
+			;;
+		-nfc|--nfc)
+			ENABLE_NFC=true
+			shift
+			;;
+		-no-nfc|--no-nfc)
+			ENABLE_NFC=false
+			shift
+			;;
+		-unit-only|--unit-only)
+			UNIT_ONLY=true
 			shift
 			;;
 		*)
@@ -37,7 +51,9 @@ pushd "${SCRIPT_FOLDER}/.."
 
 rm -rf "${BUILD_FOLDER}" # clear build folder
 
-echo "${CONFIG_JSON}" > "WultraDigitalOnboardingTests/config.json"
+if [[ -n "${CONFIG_JSON}" ]]; then
+	echo "${CONFIG_JSON}" > "WultraDigitalOnboardingTests/config.json"
+fi
 
 # print xc tests logs
 printLogs() {
@@ -73,6 +89,16 @@ DESTINATION=$(getSimulatorDestination)
 
 echo "Simulator to use: ${DESTINATION}"
 
+EXTRA_XCODEBUILD_ARGS=()
+
+if [[ "${ENABLE_NFC}" != true ]]; then
+  EXTRA_XCODEBUILD_ARGS+=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG ENABLE_ONBOARDING_DEMO")
+fi
+
+if [[ "${UNIT_ONLY}" == true ]]; then
+  EXTRA_XCODEBUILD_ARGS+=("-skip-testing:WultraDigitalOnboardingTests/IntegrationTests")
+fi
+
 echo "Starting the test"
 
 xcrun xcodebuild \
@@ -82,6 +108,7 @@ xcrun xcodebuild \
   -destination "${DESTINATION}" \
   -parallel-testing-enabled NO \
   -configuration "Debug" \
+  ${EXTRA_XCODEBUILD_ARGS[@]+"${EXTRA_XCODEBUILD_ARGS[@]}"} \
   test
 
 popd

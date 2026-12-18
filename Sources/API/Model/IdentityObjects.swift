@@ -116,8 +116,8 @@ enum DocumentSubmitFileSide: String, Codable {
 
 /// Submitted document metadata
 struct Document: Codable {
-    /// Name of the file
-    let filename: String
+    /// Name of the file (nil for provider-session uploads such as NFC)
+    let filename: String?
     /// Unique ID of the file
     let id: String
     /// Type of the file
@@ -128,6 +128,38 @@ struct Document: Codable {
     let status: DocumentStatus
     /// Possible errors
     let errors: [String]?
+    /// ISO 3166-1 alpha-3 country code, if provided
+    let country: String?
+
+    init(
+        filename: String?,
+        id: String,
+        type: String,
+        side: DocumentSubmitFileSide,
+        status: DocumentStatus,
+        errors: [String]?,
+        country: String? = nil
+    ) {
+        self.filename = filename
+        self.id = id
+        self.type = type
+        self.side = side
+        self.status = status
+        self.errors = errors
+        self.country = country
+    }
+}
+
+/// Request body for verifying a document via a provider session (e.g., ReadID NFC).
+struct DocumentVerifyRequest: Encodable {
+    /// Process ID of the onboarding process
+    let processId: String
+    /// Type of the document (`ID_CARD` or `PASSPORT`)
+    let type: String
+    /// Provider session identifier (e.g., ReadID `sessionId`)
+    let providerSessionId: String
+    /// Optional ISO 3166-1 alpha-3 issuing country code
+    let country: String?
 }
 
 enum DocumentStatus: String, Codable {
@@ -251,14 +283,23 @@ struct SDKInitResponse: Codable {
 
 struct SDKInitResponseAttributes: Codable {
 
+    /// All string attributes returned by `/api/identity/document/init-sdk`.
+    let values: [String: String]
+    /// Single-token convenience accessor for legacy single-attribute providers.
+    /// Returns `nil` when zero or multiple string attributes are present so multi-attribute
+    /// responses are never ambiguous.
     let responseToken: String?
     
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: JSONCodingKeys.self)
-        // This is pretty big oversimplification, but in general, we expect 1 string property with an unknown key (property name).
-        // If this wont fit the customer needs, we gonna need to provide this API as generic or make it provider-based for
-        // different SDK providers.
-        responseToken = c.allKeys.compactMap { try? c.decode(String.self, forKey: $0) }.first
+        var map: [String: String] = [:]
+        for key in c.allKeys {
+            if let value = try? c.decode(String.self, forKey: key) {
+                map[key.stringValue] = value
+            }
+        }
+        values = map
+        responseToken = map.count == 1 ? map.values.first : nil
     }
 }
 

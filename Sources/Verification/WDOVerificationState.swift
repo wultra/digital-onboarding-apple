@@ -33,7 +33,8 @@ public enum WDOVerificationState: CustomStringConvertible {
     
     /// User should scan documents - display UI for the user to scan all necessary documents.
     ///
-    /// The next step should be calling the `documentsSubmit`.
+    /// The next step should be calling `documentsSubmit` for image upload flows, or `startNFCScan`
+    /// (when the `ENABLE_NFC_SCANNING` trait is enabled) for integrated NFC scanning flows.
     case scanDocument(_ process: WDOVerificationScanProcess)
     
     /// The system is processing data - show loading with text hint from provided `ProcessingItem`.

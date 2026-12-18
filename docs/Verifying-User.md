@@ -77,7 +77,8 @@ enum WDOVerificationState {
     
     /// User should scan documents - display UI for the user to scan all necessary documents.
     ///
-    /// The next step should be calling the `documentsSubmit`.
+    /// Call `documentsSubmit` for image uploads, or `startNFCScan` for integrated NFC scanning
+    /// (when the `ENABLE_NFC_SCANNING` trait is enabled).
     case scanDocument(_ process: WDOVerificationScanProcess)
     
     /// The system is processing data - show loading with text hint from provided `ProcessingItem`.
@@ -329,7 +330,7 @@ verification.documentsSetSelectedTypes(types: documentsToScan) { result in
 This step does not move the state of the process but is a "stand-alone" API call.
 <!-- end -->
 
-Since the document scanning itself is not provided by this library but by a 3rd party library, some of them need a server-side initialization.
+Some third-party scanners require server-side initialization. The integrated NFC scanner handles this automatically.
 
 If your chosen scanning SDK requires such a step, use this function to retrieve necessary data from the server.
 
@@ -358,6 +359,69 @@ verification.documentsSetSelectedTypes(types: documentsToScan) { result in
 
 When the state of the process is `scanDocument` with the `WDOVerificationScanProcess` parameter, you need to present a document scan UI to the user. This UI needs
 to guide through the scanning process - scanning one document after another and both sides (if the document requires so).
+
+### Integrated NFC Document Scanning
+
+When your Enrollment Onboarding Server is configured with the ReadID document verification provider (`ID_CARD` and `PASSPORT`, `sideCount: 1`) and you enable the `ENABLE_NFC_SCANNING` SwiftPM trait (see [SDK Integration](SDK-Integration.md#integrated-nfc-document-scanning-enable_nfc_scanning)), call `startNFCScan(...)` directly when `status()` returns `.scanDocument`:
+
+```swift
+var config = WDONFCScanConfiguration()
+config.presentationStyle = .modal(.fullScreen)
+config.options.language = "en"
+
+do {
+    let result = try await verification.startNFCScan(
+        from: self,
+        configuration: config
+    ) { status in
+        switch status {
+        case .initiating:
+            // Show loading indicator
+            break
+        case .scanning:
+            // Scanning the document via the scanner UI
+            break
+        case .uploading:
+            // Uploading verification to backend
+            break
+        case .finished:
+            // Scanning and confirmation submission finished; call verification.status() next
+            break
+        case .userCancel:
+            // User cancelled NFC scanning
+            break
+        case .error(let error):
+            // Handle WDONFCScanError
+            _ = error
+        }
+    }
+    // result.state is .processing(.documentUpload); poll verification.status() next
+    _ = result
+} catch is CancellationError {
+    // The task stopped waiting. The scanner may still be on screen.
+} catch let error as WDONFCScanError {
+    switch error.reason {
+    case .userCancelled:
+        // Let the user retry or go back
+        break
+    case .nfcNotSupported:
+        // Device does not support NFC
+        break
+    case .confirmationUploadFailed:
+        // Call verification.status() to check whether the backend accepted the document
+        break
+    default:
+        // Display error
+        break
+    }
+}
+```
+
+`startNFCScan(...)` handles backend SDK credential retrieval (`/api/identity/document/init-sdk`), presenting the NFC scanning UI, submitting the provider session (`/api/identity/document/verify`), and retrying transient `FAILED` verification responses up to two additional times with the same session ID. A callback-based overload returning a cancellable `Task<Void, Never>` with `completion: (Result<Success, WDONFCScanError>) -> Void` is also available. Reaching `.finished` and returning `.processing(.documentUpload)` means scanning and confirmation submission completed — not that the document was accepted. Always call `status()` next to determine acceptance, rejection, re-scan requirements, or advancement to `.presenceCheck`.
+
+Cancelling the Swift task does not dismiss the scanner. Until the user leaves that UI, another scan on the same service throws `.alreadyInProgress`. If cancellation occurs during submission, call `status()` before retrying: the server may already have received the request.
+
+### Custom / Image-based Document Scanning
 
 The whole UI and document scanning process is up to you and the 3rd party library you choose to use.
 

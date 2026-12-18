@@ -70,6 +70,10 @@ enum Endpoints {
             typealias EndpointType = WPNEndpointAuthenticatedWithToken<WPNRequest<DocumentSubmitRequest>, WPNResponseBase>
             static var endpoint: EndpointType { .init(endpointURLPath: "/api/v2/identity/document/submit", tokenName: "possession_universal", e2ee: .activationScope) }
         }
+        enum VerifyDocument {
+            typealias EndpointType = WPNEndpointAuthenticatedWithToken<WPNRequest<DocumentVerifyRequest>, WPNResponseBase>
+            static var endpoint: EndpointType { .init(endpointURLPath: "/api/identity/document/verify", tokenName: "possession_universal", e2ee: .activationScope) }
+        }
         enum DocumentsStatus {
             typealias EndpointType = WPNEndpointAuthenticatedWithToken<WPNRequest<ProcessRequest>, WPNResponse<DocumentStatusResponse>>
             static var endpoint: EndpointType { .init(endpointURLPath: "/api/identity/document/status", tokenName: "possession_universal") }

@@ -361,24 +361,70 @@ class Networking {
         /// - Returns: Operation to observe.
         @discardableResult
         func initScanSDK(processId: String, challenge: String, completion: @escaping (Result<String, WPNError>) -> Void) -> Operation? {
-            
+            initScanSDKAttributes(processId: processId, challenge: challenge) { result in
+                completion(result.flatMap { attributes in
+                    guard let token = attributes.responseToken else { return .failure(.init(reason: .unknown)) }
+                    return .success(token)
+                })
+            }
+        }
+
+        /// Provides all string attributes returned by the document scan SDK init endpoint (e.g., ReadID NFC credentials).
+        ///
+        /// - Parameters:
+        ///   - processId: ID of the process.
+        ///   - challenge: Optional challenge that the SDK provided.
+        ///   - completion: Result completion with all SDK attributes.
+        /// - Returns: Operation to observe.
+        @discardableResult
+        func initScanSDKAttributes(processId: String, challenge: String, completion: @escaping (Result<SDKInitResponseAttributes, WPNError>) -> Void) -> Operation? {
             typealias Endpoint = Endpoints.Identification.DocumentScanSdkInit
-            
+
             return networking.post(
                 data: Endpoint.EndpointType.RequestData(.init(processId: processId, attributes: .init(challengeToken: challenge))),
                 authenticatedWith: .possession(),
                 to: Endpoint.endpoint,
                 completion: { (result: WPNResponse<SDKInitResponse>?, error: WPNError?) in
                     assert(Thread.isMainThread)
-                    if let token = result?.responseObject?.attributes.responseToken {
-                        completion(.success(token))
+                    if let attributes = result?.responseObject?.attributes {
+                        completion(.success(attributes))
                     } else {
                         completion(.failure(error ?? WPNError(reason: .unknown)))
                     }
                 }
             )
         }
-        
+
+        /// Verifies a document scanned via an external provider session (e.g., ReadID NFC).
+        ///
+        /// Encrypted with the ECIES activation scope.
+        /// - Parameters:
+        ///   - data: Verification request payload containing `processId`, `type`, `providerSessionId`, and optional `country`.
+        ///   - completion: Result completion.
+        /// - Returns: Operation to observe.
+        @discardableResult
+        func verifyDocument(
+            data: DocumentVerifyRequest,
+            completion: @escaping (Result<Void, WPNError>) -> Void
+        ) -> Operation? {
+            typealias Endpoint = Endpoints.Identification.VerifyDocument
+
+            return networking.post(
+                data: Endpoint.EndpointType.RequestData(data),
+                authenticatedWith: .possession(),
+                to: Endpoint.endpoint,
+                timeoutInterval: 120,
+                completion: { result, error in
+                    assert(Thread.isMainThread)
+                    if result?.status == .ok {
+                        completion(.success(()))
+                    } else {
+                        completion(.failure(error ?? WPNError(reason: .unknown)))
+                    }
+                }
+            )
+        }
+
         /// Submits documents necessary for identity verification (like photos of ID or passport).
         ///
         /// Encrypted with the ECIES activation scope.

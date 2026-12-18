@@ -34,39 +34,16 @@ public class WDOVerificationService: WDOBaseService {
     /// Type of the process.
     ///
     /// The value is available after a successful status call.
-    public var processType: String? { lastStatus?.processType }
+    public var processType: String? { flow.processType }
 
-    // MARK: - Private properties
+    // MARK: - Internal properties
 
-    private var lastStatus: IdentityStatusResponse?
-    // Cache key is scoped to the current process ID for isolation between processes.
-    private var keychainKey: String? {
-        guard let processId = lastStatus?.processId else { return nil }
-        return "wdocp_\(processId)"
-    }
-    private var cachedProcess: WDOVerificationScanProcess? {
-        get {
-            guard
-                let key = keychainKey,
-                let data = KeychainWrapper.standard.string(forKey: key) else
-            {
-                return nil
-            }
-            return WDOVerificationScanProcess(cacheData: data)
-        }
-        set {
-            guard let key = keychainKey else { return }
-            if let newValue {
-                if let cacheData = try? newValue.dataForCache() {
-                    KeychainWrapper.standard.set(cacheData, forKey: key)
-                } else {
-                    D.error("Failed to encode cache v2 - process will not be cached")
-                }
-            } else {
-                KeychainWrapper.standard.removeObject(forKey: key)
-            }
-        }
-    }
+    internal let flow = VerificationFlowState()
+
+    #if ENABLE_NFC_SCANNING
+    /// Coordinates integrated NFC scanning (re-entrancy lock, vendor adapter, backend transport).
+    @MainActor internal lazy var nfcScanning = NFCScanningController(adapter: ReadIDNFCScanningAdapter(), backend: DefaultNFCScanBackend(service: self))
+    #endif
     
     // MARK: - Public API
     
@@ -76,6 +53,7 @@ public class WDOVerificationService: WDOBaseService {
     public func status(completion: @escaping (Result<StatusResult, Fail>) -> Void) {
 
         D.debug("Retrieving verification status.")
+        let initialSnapshot = flow.snapshot
 
         api.identityVerification.getStatus { [weak self] result in
 
@@ -88,18 +66,18 @@ public class WDOVerificationService: WDOBaseService {
             case .success(let response):
 
                 D.info("Verification status successfully retrieved.")
-                D.debug("\(response)")
-
-                self.lastStatus = response
+                guard let statusSnapshot = self.flow.updateStatus(response, ifCurrent: initialSnapshot) else {
+                    completion(.failure(.init(.init(reason: .canceled))))
+                    return
+                }
 
                 switch response.status {
                 case .failed, .rejected, .notInitialized, .accepted:
                     D.debug("Status \(response.status) - clearing cache.")
-                    self.cachedProcess = nil
+                    WDOVerificationScanProcess.clearCache(for: response.processId)
                 default:
                     break
                 }
-                self.lastStatus = response
 
                 let makeResult = { (state: WDOVerificationState) -> StatusResult in
                     StatusResult(state: state, serverData: ProcessServerData(processId: response.processId, processType: response.processType))
@@ -111,9 +89,9 @@ public class WDOVerificationService: WDOBaseService {
                 } catch {
                     D.error(error)
                     if let wpnError = error as? WPNError {
-                        self.markCompleted(wpnError, completion)
+                        self.markCompleted(wpnError, ifCurrent: statusSnapshot, completion)
                     } else {
-                        self.markCompleted(.failure(Fail(.init(reason: .unknown))), completion)
+                        self.markCompleted(.failure(Fail(.init(reason: .unknown))), ifCurrent: statusSnapshot, completion)
                     }
                     return
                 }
@@ -121,7 +99,7 @@ public class WDOVerificationService: WDOBaseService {
                 D.info("Verification status: \(vf)")
                 switch vf {
                 case .intro(let consentRequired):
-                    self.markCompleted(.success(makeResult(.intro(consentRequired: consentRequired))), completion)
+                    self.markCompleted(.success(makeResult(.intro(consentRequired: consentRequired))), ifCurrent: statusSnapshot, completion)
                 case .documentScan:
                     D.debug("Verifying documents status")
                     self.api.identityVerification.documentsStatus(processId: response.processId) { [weak self] docsResult in
@@ -129,71 +107,73 @@ public class WDOVerificationService: WDOBaseService {
                             completion(.failure(.init(.init(reason: .unknown))))
                             return
                         }
+                        guard self.flow.isCurrent(statusSnapshot) else {
+                            completion(.failure(.init(.init(reason: .canceled))))
+                            return
+                        }
                         switch docsResult {
                         case .success(let docsResponse):
 
                             D.info("Documents status retrieved.")
 
-                            let documents = docsResponse.documents
+                            if let cachedProcess = WDOVerificationScanProcess.loadFromCache(for: response.processId) {
 
-                            if let cachedProcess = self.cachedProcess {
-
-                                cachedProcess.feed(docsResponse.documents)
-                                self.cachedProcess = cachedProcess // Persist updated server IDs to cache
-                                if documents.contains(where: { $0.action == .error }) || documents.contains(where: { $0.errors != nil && !$0.errors!.isEmpty }) {
+                                let documents = cachedProcess.feed(docsResponse.documents)
+                                cachedProcess.saveToCache(for: response.processId) // Persist updated server IDs to cache
+                                if documents.contains(where: { $0.action == .error }) {
                                     D.debug("At least one document in error state")
-                                    self.markCompleted(.success(makeResult(.scanDocument(cachedProcess))), completion)
+                                    self.markCompleted(.success(makeResult(.scanDocument(cachedProcess))), ifCurrent: statusSnapshot, completion)
                                 } else if !documents.isEmpty && documents.allSatisfy({ $0.action == .proceed }) {
                                     if cachedProcess.nextDocumentToScan != nil {
                                         // All documents on the backend are accepted, but the user has selected more documents to scan
                                         D.debug("All documents accepted, but we are expecting more documents to scan")
-                                        self.markCompleted(.success(makeResult(.scanDocument(cachedProcess))), completion)
+                                        self.markCompleted(.success(makeResult(.scanDocument(cachedProcess))), ifCurrent: statusSnapshot, completion)
                                     } else {
                                         // Corner case: verification status returns documentUpload, but all documents are already accepted
                                         // (the change happens between the two API calls)
                                         D.debug("All documents accepted, proceeding")
-                                        self.markCompleted(.success(makeResult(.processing(.documentVerification))), completion)
+                                        self.markCompleted(.success(makeResult(.processing(.documentVerification))), ifCurrent: statusSnapshot, completion)
                                     }
                                 } else if documents.contains(where: { $0.action == .wait }) {
                                     D.debug("At least one document still in progress, moving to processing")
-                                    self.markCompleted(.success(makeResult(.processing(.documentVerification))), completion)
+                                    self.markCompleted(.success(makeResult(.processing(.documentVerification))), ifCurrent: statusSnapshot, completion)
                                 } else if documents.isEmpty {
-                                    self.markCompleted(.success(makeResult(.scanDocument(cachedProcess))), completion)
+                                    self.markCompleted(.success(makeResult(.scanDocument(cachedProcess))), ifCurrent: statusSnapshot, completion)
                                 } else {
                                     // TODO: is this ok?
-                                    self.markCompleted(.success(makeResult(.failed)), completion)
+                                    self.markCompleted(.success(makeResult(.failed)), ifCurrent: statusSnapshot, completion)
                                 }
                             } else {
-                                if documents.isEmpty {
-                                    self.markCompleted(.success(makeResult(.documentsToScanSelect)), completion)
+                                if docsResponse.documents.isEmpty {
+                                    self.markCompleted(.success(makeResult(.documentsToScanSelect)), ifCurrent: statusSnapshot, completion)
                                 } else {
-                                    self.markCompleted(.success(makeResult(.failed)), completion)
+                                    self.markCompleted(.success(makeResult(.failed)), ifCurrent: statusSnapshot, completion)
                                 }
                             }
 
                         case .failure(let error):
                             D.error(error)
-                            self.markCompleted(error, completion)
+                            self.markCompleted(error, ifCurrent: statusSnapshot, completion)
                         }
                     }
                 case .presenceCheck:
-                    self.markCompleted(.success(makeResult(.presenceCheck)), completion)
+                    self.markCompleted(.success(makeResult(.presenceCheck)), ifCurrent: statusSnapshot, completion)
                 case .statusCheck(let reason):
-                    self.markCompleted(.success(makeResult(.processing(.from(reason)))), completion)
+                    self.markCompleted(.success(makeResult(.processing(.from(reason)))), ifCurrent: statusSnapshot, completion)
                 case .otp:
-                    self.markCompleted(.success(makeResult(.otp(remainingAttempts: nil))), completion)
+                    self.markCompleted(.success(makeResult(.otp(remainingAttempts: nil))), ifCurrent: statusSnapshot, completion)
                 case .activationFinish:
-                    self.markCompleted(.success(makeResult(.activationFinish)), completion)
+                    self.markCompleted(.success(makeResult(.activationFinish)), ifCurrent: statusSnapshot, completion)
                 case .failed:
-                    self.markCompleted(.success(makeResult(.failed)), completion)
+                    self.markCompleted(.success(makeResult(.failed)), ifCurrent: statusSnapshot, completion)
                 case .rejected:
-                    self.markCompleted(.success(makeResult(.endstate(.rejected, rejectReason: response.rejectReason))), completion)
+                    self.markCompleted(.success(makeResult(.endstate(.rejected, rejectReason: response.rejectReason))), ifCurrent: statusSnapshot, completion)
                 case .success:
-                    self.markCompleted(.success(makeResult(.success)), completion)
+                    self.markCompleted(.success(makeResult(.success)), ifCurrent: statusSnapshot, completion)
                 }
             case .failure(let error):
                 D.error(error)
-                self.markCompleted(error, completion)
+                self.markCompleted(error, ifCurrent: initialSnapshot, completion)
             }
         }
     }
@@ -302,7 +282,7 @@ public class WDOVerificationService: WDOBaseService {
                     return
                 }
                 result.onSuccess {
-                    let consentRequired = self.lastStatus?.consentRequired ?? true
+                    let consentRequired = self.flow.consentRequired ?? true
                     self.markCompleted(.success(.intro(consentRequired: consentRequired)), completion)
                 }.onError {
                     D.error($0)
@@ -356,8 +336,11 @@ public class WDOVerificationService: WDOBaseService {
         // TODO: We should maybe verify that we're in the expected state here?
         D.debug("Selecting document types - \(types).")
         let process = WDOVerificationScanProcess(types: types)
-        cachedProcess = process
-        markCompleted(.success(.scanDocument(process)), completion)
+        if let processId = flow.processId {
+            process.saveToCache(for: processId)
+        }
+        // Force generation bump so any active scan for a previous selection is invalidated.
+        markCompleted(.success(.scanDocument(process)), forceInvalidation: true, completion)
     }
     
     /// Upload document files to the server. The order of the documents is up to you. Make sure that uploaded documents are a reasonable size so you're not uploading large files.
@@ -379,7 +362,7 @@ public class WDOVerificationService: WDOBaseService {
         // Temp: auto-assign originalDocumentId from cached process data when not provided.
         // This is a workaround until the backend resolves the originalDocumentId automatically.
         let resolvedFiles: [WDODocumentFile]
-        if let cached = cachedProcess {
+        if let cached = WDOVerificationScanProcess.loadFromCache(for: processId) {
             resolvedFiles = files.map { file in
                 // only process files without originalDocumentId
                 guard file.originalDocumentId == nil else { return file }
@@ -487,16 +470,12 @@ public class WDOVerificationService: WDOBaseService {
             }
             result.onSuccess {
                 D.info("Verification process restarted.")
-                self.status { [weak self] statusResult in
-                    guard let self else {
-                        completion(.failure(.init(.init(reason: .unknown))))
-                        return
-                    }
-                    statusResult.onSuccess {
-                        self.markCompleted(.success(Success($0.state)), completion)
-                    }.onError {
-                        self.markCompleted(.failure($0), completion)
-                    }
+                guard self.resetFlow(for: processId, clearStatus: false) else {
+                    completion(.failure(.init(.init(reason: .canceled))))
+                    return
+                }
+                self.status { statusResult in
+                    completion(statusResult.map { Success($0.state) })
                 }
             }.onError {
                 D.error($0)
@@ -523,7 +502,7 @@ public class WDOVerificationService: WDOBaseService {
             }
             result.onSuccess {
                 D.info("Verification process was canceled.")
-                self.cachedProcess = nil
+                self.resetFlow(for: processId, clearStatus: true)
                 self.markCompleted(.success(()), completion)
             }.onError {
                 D.error($0)
@@ -854,7 +833,39 @@ public class WDOVerificationService: WDOBaseService {
         }
     }
     
+    // MARK: - Internal helper methods
+
+    /// Atomically publishes a new verification state and notifies `delegate` outside `flow`'s lock.
+    ///
+    /// - Parameters:
+    ///   - state: New verification state to store and report.
+    ///   - snapshot: When provided, the update is rejected (`false`) if `generation` has moved on.
+    ///   - forceInvalidation: Forces a generation bump even when `.scanDocument` keeps the same pending document type.
+    /// - Returns: `true` if the state was applied, `false` if rejected as stale.
+    @discardableResult
+    internal func recordStateUpdate(
+        _ state: WDOVerificationState,
+        ifCurrent snapshot: VerificationStateSnapshot? = nil,
+        forceInvalidation: Bool = false
+    ) -> Bool {
+        guard flow.updateState(state, ifCurrent: snapshot, forceInvalidation: forceInvalidation) else {
+            return false
+        }
+        delegate?.verificationStatusChanged(self, status: state)
+        return true
+    }
+
     // MARK: - Private helper methods
+
+    /// Clears cached scan progress and invalidates `flow` if `processId` is still the active process.
+    @discardableResult
+    private func resetFlow(for processId: String, clearStatus: Bool) -> Bool {
+        guard flow.reset(for: processId, clearStatus: clearStatus) else {
+            return false
+        }
+        WDOVerificationScanProcess.clearCache(for: processId)
+        return true
+    }
     
     /// Function that starts the verification process on the server.
     /// Must be called once user accepted consent (if required).
@@ -869,7 +880,7 @@ public class WDOVerificationService: WDOBaseService {
             }
             startResult.onSuccess {
                 D.info("Verification process started")
-                self.cachedProcess = nil // we just started the process, so just clear the cache
+                WDOVerificationScanProcess.clearCache(for: processId) // we just started the process, so just clear the cache
                 self.markCompleted(.success(.documentsToScanSelect), completion)
             }.onError {
                 D.error($0)
@@ -879,7 +890,7 @@ public class WDOVerificationService: WDOBaseService {
     }
     
     private func guardProcessId<T>(_ completion: (Result<T, Fail>) -> Void) -> String? {
-        guard let processId = lastStatus?.processId else {
+        guard let processId = flow.processId else {
             D.error("Process id not available - did you start the verification process and fetched the status?")
             markCompleted(.failure(.init(.init(reason: .wdo_verification_missingStatus))), completion)
             return nil
@@ -887,33 +898,60 @@ public class WDOVerificationService: WDOBaseService {
         return processId
     }
     
-    private func markCompleted<T>(_ error: WPNError, _ completion: @escaping (Result<T, Fail>) -> Void) {
-        if error.networkIsNotReachable == false || error.restApiError?.errorCode == .authenticationFailure {
-            api.networking.powerAuth.fetchActivationStatus { [weak self] status, _ in
-                
-                guard let self else {
-                    completion(.failure(.init(.init(reason: .unknown))))
-                    return
-                }
-                
-                if let status, status.state != .active {
-                    D.error("PowerAuth status is not active (status\(status.state)) - notifying the delegate and returning and error.")
-                    self.delegate?.powerAuthActivationStatusChanged(self, status: status)
-                    self.markCompleted(.failure(.init(.init(reason: .wdo_verification_activationNotActive, error: error))), completion)
-                } else {
-                    D.error(error)
-                    self.markCompleted(.failure(.init(error)), completion)
-                }
+    /// Resolve the failure without publishing it. An integrated flow may have ended during the activation check.
+    func resolveFailure(_ error: WPNError, completion: @escaping (Fail, PowerAuthActivationStatus?) -> Void) {
+        if error.networkIsNotReachable && error.restApiError?.errorCode != .authenticationFailure {
+            completion(Fail(error), nil)
+            return
+        }
+        api.networking.powerAuth.fetchActivationStatus { status, _ in
+            if let status, status.state != .active {
+                completion(Fail(.wrap(.wdo_verification_activationNotActive, error)), status)
+            } else {
+                completion(Fail(error), nil)
             }
-        } else {
-            D.error(error)
-            markCompleted(.failure(.init(error)), completion)
+        }
+    }
+
+    /// Resolves a networking failure against PowerAuth activation status and publishes it unless `snapshot` is stale.
+    private func markCompleted<T>(
+        _ error: WPNError,
+        ifCurrent snapshot: VerificationStateSnapshot? = nil,
+        _ completion: @escaping (Result<T, Fail>) -> Void
+    ) {
+        resolveFailure(error) { [weak self] failure, status in
+            guard let self else {
+                completion(.failure(.init(.init(reason: .unknown))))
+                return
+            }
+            if let snapshot, !self.flow.isCurrent(snapshot) {
+                completion(.failure(.init(.init(reason: .canceled))))
+                return
+            }
+            D.error(failure.cause)
+            if let status {
+                self.delegate?.powerAuthActivationStatusChanged(self, status: status)
+            }
+            self.markCompleted(.failure(failure), ifCurrent: snapshot, completion)
         }
     }
     
-    private func markCompleted<T>(_ result: Result<T, Fail>, _ completion: (Result<T, Fail>) -> Void) {
+    /// Publishes any state carried by `result` and invokes `completion`.
+    /// When `snapshot` is provided and no longer current, suppresses state publication and fails with `.canceled`.
+    private func markCompleted<T>(
+        _ result: Result<T, Fail>,
+        ifCurrent snapshot: VerificationStateSnapshot? = nil,
+        forceInvalidation: Bool = false,
+        _ completion: (Result<T, Fail>) -> Void
+    ) {
         if let state = (result.success as? Success)?.state ?? (result.success as? StatusResult)?.state ?? result.error?.state {
-            delegate?.verificationStatusChanged(self, status: state)
+            guard recordStateUpdate(state, ifCurrent: snapshot, forceInvalidation: forceInvalidation) else {
+                completion(.failure(.init(.init(reason: .canceled))))
+                return
+            }
+        } else if let snapshot, !flow.isCurrent(snapshot) {
+            completion(.failure(.init(.init(reason: .canceled))))
+            return
         }
         completion(result)
     }
