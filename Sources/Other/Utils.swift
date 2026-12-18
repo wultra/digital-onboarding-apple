@@ -193,6 +193,7 @@ enum DocumentAction {
 
 extension Document {
     var action: DocumentAction {
+        if errors?.isEmpty == false { return .error }
         switch self.status {
         case .accepted:
             return .proceed
@@ -201,5 +202,26 @@ extension Document {
         case .rejected, .failed:
             return .error
         }
+    }
+}
+
+private struct DocumentTypeSideKey: Hashable {
+    let type: String
+    let side: DocumentSubmitFileSide
+}
+
+extension Array where Element == Document {
+    /// Returns the latest server entry for each `(type, side)` pair, preserving first-seen order.
+    func latestPerTypeAndSide() -> [Document] {
+        var latestByKey: [DocumentTypeSideKey: Document] = [:]
+        var orderedKeys: [DocumentTypeSideKey] = []
+        for doc in self {
+            let key = DocumentTypeSideKey(type: doc.type, side: doc.side)
+            if latestByKey[key] == nil {
+                orderedKeys.append(key)
+            }
+            latestByKey[key] = doc
+        }
+        return orderedKeys.compactMap { latestByKey[$0] }
     }
 }

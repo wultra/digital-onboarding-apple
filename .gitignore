@@ -38,3 +38,6 @@ Package.resolved
 
 # Ignore test config
 WultraDigitalOnboardingTests/config.json
+.swiftpm/configuration/registries.json
+WultraDigitalOnboarding.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration/registries.json
+signicat-docs.html

@@ -3,8 +3,10 @@
 ## TBA
 
 - Added opt-in iProov liveness verification. Enable the `ENABLE_LIVENESS_VERIFICATION` package trait to use `WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)`. See [SDK Integration](SDK-Integration.md#liveness-verification-iproov) and [Verifying User](Verifying-User.md#presence-check).
+- Added optional integrated Signicat ReadID NFC document scanning behind the opt-in `ENABLE_NFC_SCANNING` Swift Package Manager trait (`WDOVerificationService.startNFCScan(...)`, `WDONFCScanConfiguration`, `WDONFCScanStatus`, `WDONFCScanError`).
+- Fixed document status resolution in `WDOVerificationScanProcess` and `WDOVerificationService.status()` to handle nullable `filename`, optional `country`, `FAILED` document status without error messages, and latest-attempt deduplication across retries.
 - **⚠️ BREAKING**: Removed CocoaPods integration (podspec). CocoaPods integration is no longer available due to the fact that the project is in maintenance mode. Please migrate to Swift Package Manager.
-- **⚠️ BREAKING**: Raised the minimum supported iOS version from 15 to 16 for the iProov integration. The Swift Package Manager tools version was raised to `6.2` (requires Xcode 26.0+).
+- **⚠️ BREAKING**: Raised the minimum supported iOS version from 15 to 16 and Swift Package Manager tools version to `6.2` (requires Xcode 26.0+).
 
 ## 4.0.0
 
