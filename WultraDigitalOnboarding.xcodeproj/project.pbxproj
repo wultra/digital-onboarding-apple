@@ -38,6 +38,14 @@
 		EAB4E7AE2ED882C6008BBDBF /* WDOConfigurationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAB4E7AC2ED882C6008BBDBF /* WDOConfigurationService.swift */; };
 		EABE7CBD2F0E6B5A006D1232 /* ConsentObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = EABE7CBC2F0E6B5A006D1232 /* ConsentObjects.swift */; };
 		EAC82D282F3B7ADD0086AC8C /* WDOConfigurationObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC82D272F3B7ADD0086AC8C /* WDOConfigurationObjects.swift */; };
+		92CFB800FDC9B67F59D0F76A /* IProovPresenceCheckProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28A8EE6D0DC9C8759BB2057E /* IProovPresenceCheckProvider.swift */; };
+		AB272BD7C8AFAD899B9647E7 /* PresenceCheckProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF50C40C74A208BB82109CC4 /* PresenceCheckProvider.swift */; };
+		BDC3894162F778DBD1EED426 /* PresenceCheckRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2498A3FD3ABE69A11BF47D18 /* PresenceCheckRunner.swift */; };
+		A7B09A90C67F61D430B85036 /* WDOPresenceCheckConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21046BF0162C8010270F9667 /* WDOPresenceCheckConfiguration.swift */; };
+		AACD7579F54DEC8A1F0FAF14 /* WDOPresenceCheckStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DE66D39F7ACAE18F2C7011A /* WDOPresenceCheckStatus.swift */; };
+		7B5D5232DF308934DA1AE97A /* WDOVerificationService+PresenceCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECF387BB24F8A7E809B18967 /* WDOVerificationService+PresenceCheck.swift */; };
+		7377F4A3C6FC5001ED139A4B /* iProov in Frameworks */ = {isa = PBXBuildFile; productRef = B21E273A89ED7C0417D304C1 /* iProov */; };
+		62C528B376E89D279EC5B5F9 /* iProov in Frameworks */ = {isa = PBXBuildFile; productRef = 08F420D41D8D831E8D274A33 /* iProov */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -104,6 +112,12 @@
 		EAB4E7AC2ED882C6008BBDBF /* WDOConfigurationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDOConfigurationService.swift; sourceTree = "<group>"; };
 		EABE7CBC2F0E6B5A006D1232 /* ConsentObjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsentObjects.swift; sourceTree = "<group>"; };
 		EAC82D272F3B7ADD0086AC8C /* WDOConfigurationObjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WDOConfigurationObjects.swift; sourceTree = "<group>"; };
+		28A8EE6D0DC9C8759BB2057E /* IProovPresenceCheckProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "IProovPresenceCheckProvider.swift"; sourceTree = "<group>"; };
+		EF50C40C74A208BB82109CC4 /* PresenceCheckProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "PresenceCheckProvider.swift"; sourceTree = "<group>"; };
+		2498A3FD3ABE69A11BF47D18 /* PresenceCheckRunner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "PresenceCheckRunner.swift"; sourceTree = "<group>"; };
+		21046BF0162C8010270F9667 /* WDOPresenceCheckConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "WDOPresenceCheckConfiguration.swift"; sourceTree = "<group>"; };
+		9DE66D39F7ACAE18F2C7011A /* WDOPresenceCheckStatus.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "WDOPresenceCheckStatus.swift"; sourceTree = "<group>"; };
+		ECF387BB24F8A7E809B18967 /* WDOVerificationService+PresenceCheck.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "WDOVerificationService+PresenceCheck.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -149,6 +163,7 @@
 				DC4030212F47C038007755BE /* WultraDigitalOnboarding.framework in Frameworks */,
 				3B2102B681E57F2E3A717AE4 /* PowerAuth2 in Frameworks */,
 				BB4ECFE57FFE49BC106738CD /* WultraPowerAuthNetworking in Frameworks */,
+				62C528B376E89D279EC5B5F9 /* iProov in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -158,6 +173,7 @@
 			files = (
 				B259E92F39C68E8F2A54882F /* PowerAuth2 in Frameworks */,
 				A1A947463E9A6CDE97568C6F /* WultraPowerAuthNetworking in Frameworks */,
+				7377F4A3C6FC5001ED139A4B /* iProov in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -194,6 +210,27 @@
 			path = Sources;
 			sourceTree = "<group>";
 		};
+		4BBF785938911EB0629DBE69 /* Integrations */ = {
+			isa = PBXGroup;
+			children = (
+				B7FE14C2B96F7012DFDFCE58 /* LivenessVerification */,
+			);
+			path = Integrations;
+			sourceTree = "<group>";
+		};
+		B7FE14C2B96F7012DFDFCE58 /* LivenessVerification */ = {
+			isa = PBXGroup;
+			children = (
+				28A8EE6D0DC9C8759BB2057E /* IProovPresenceCheckProvider.swift */,
+				EF50C40C74A208BB82109CC4 /* PresenceCheckProvider.swift */,
+				2498A3FD3ABE69A11BF47D18 /* PresenceCheckRunner.swift */,
+				21046BF0162C8010270F9667 /* WDOPresenceCheckConfiguration.swift */,
+				9DE66D39F7ACAE18F2C7011A /* WDOPresenceCheckStatus.swift */,
+				ECF387BB24F8A7E809B18967 /* WDOVerificationService+PresenceCheck.swift */,
+			);
+			path = LivenessVerification;
+			sourceTree = "<group>";
+		};
 		DC75BB9D2A1521B0009C2901 /* Verification */ = {
 			isa = PBXGroup;
 			children = (
@@ -201,6 +238,7 @@
 				DC75BB9E2A1521B0009C2901 /* WDOVerificationState.swift */,
 				DC75BB9F2A1521B0009C2901 /* WDOVerificationScanProcess.swift */,
 				DC75BBCE2A152855009C2901 /* WDODocumentFile.swift */,
+				4BBF785938911EB0629DBE69 /* Integrations */,
 			);
 			path = Verification;
 			sourceTree = "<group>";
@@ -343,6 +381,7 @@
 			packageProductDependencies = (
 				7C3470AEF93C0ED80784EE40 /* PowerAuth2 */,
 				42C3D0733A8A98AFB6CBC562 /* WultraPowerAuthNetworking */,
+				08F420D41D8D831E8D274A33 /* iProov */,
 			);
 			productName = WDOHostApp;
 			productReference = DC402FEF2F45C247007755BE /* WDOHostApp.app */;
@@ -366,6 +405,7 @@
 			packageProductDependencies = (
 				663BAE239EDF72EF7C3A9F43 /* PowerAuth2 */,
 				531F4175B8D783786F555663 /* WultraPowerAuthNetworking */,
+				B21E273A89ED7C0417D304C1 /* iProov */,
 			);
 			productName = WultraDigitalOnboarding;
 			productReference = DC75BB8E2A151FEB009C2901 /* WultraDigitalOnboarding.framework */;
@@ -405,6 +445,7 @@
 			packageReferences = (
 				5DB191BE638C126A9FD19EB8 /* XCRemoteSwiftPackageReference "powerauth-mobile-sdk" */,
 				A3060C6A5F5ACE1043EB11ED /* XCRemoteSwiftPackageReference "networking-apple" */,
+				0A37287C94F6BC2CDDF05656 /* XCRemoteSwiftPackageReference "ios" */,
 			);
 			productRefGroup = DC75BB8F2A151FEB009C2901 /* Products */;
 			projectDirPath = "";
@@ -482,6 +523,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				92CFB800FDC9B67F59D0F76A /* IProovPresenceCheckProvider.swift in Sources */,
+				AB272BD7C8AFAD899B9647E7 /* PresenceCheckProvider.swift in Sources */,
+				BDC3894162F778DBD1EED426 /* PresenceCheckRunner.swift in Sources */,
+				A7B09A90C67F61D430B85036 /* WDOPresenceCheckConfiguration.swift in Sources */,
+				AACD7579F54DEC8A1F0FAF14 /* WDOPresenceCheckStatus.swift in Sources */,
+				7B5D5232DF308934DA1AE97A /* WDOVerificationService+PresenceCheck.swift in Sources */,
 				DC75BBBD2A1521B0009C2901 /* WDOActivationService.swift in Sources */,
 				DC75BBBA2A1521B0009C2901 /* IdentityObjects.swift in Sources */,
 				DC75BBBB2A1521B0009C2901 /* DocumentPayloadBuilder.swift in Sources */,
@@ -710,7 +757,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG ENABLE_ONBOARDING_DEMO";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG ENABLE_ONBOARDING_DEMO ENABLE_LIVENESS_VERIFICATION";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
@@ -789,7 +836,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -822,7 +869,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -898,6 +945,14 @@
 				minimumVersion = "3.0.0";
 			};
 		};
+		0A37287C94F6BC2CDDF05656 /* XCRemoteSwiftPackageReference "ios" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/iProov/ios.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 14.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -930,6 +985,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A3060C6A5F5ACE1043EB11ED /* XCRemoteSwiftPackageReference "networking-apple" */;
 			productName = WultraPowerAuthNetworking;
+		};
+		B21E273A89ED7C0417D304C1 /* iProov */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A37287C94F6BC2CDDF05656 /* XCRemoteSwiftPackageReference "ios" */;
+			productName = iProov;
+		};
+		08F420D41D8D831E8D274A33 /* iProov */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0A37287C94F6BC2CDDF05656 /* XCRemoteSwiftPackageReference "ios" */;
+			productName = iProov;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

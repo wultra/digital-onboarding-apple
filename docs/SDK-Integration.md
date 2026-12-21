@@ -2,8 +2,8 @@
 
 ## Requirements
 
-- iOS 15.0+
-- Xcode 16.3+ (Swift Package Manager integration uses [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md), which require the Swift 6.1 toolchain)
+- iOS 16.0+
+- Xcode 26.0+ (Swift Package Manager integration uses [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md), and the package requires the Swift 6.2 toolchain)
 - [PowerAuth Mobile SDK](https://github.com/wultra/powerauth-mobile-sdk) needs to be available in your project
 - [Enrollment Onboarding Server](https://developers.wultra.com/components/enrollment-server/develop/documentation/onboarding/index)
 
@@ -14,12 +14,12 @@ Add `https://github.com/wultra/digital-onboarding-apple` repository as a package
 Alternatively, you can add the dependency manually. For example:
 
 ```swift
-// swift-tools-version:6.1
+// swift-tools-version:6.2
 import PackageDescription
 let package = Package(
     name: "YourLibrary",
     platforms: [
-        .iOS(.v15)
+        .iOS(.v16)
     ],
     products: [
         .library(
@@ -70,7 +70,31 @@ dependencies: [
 ```
 
 If you add the SDK through the Xcode UI, enable the `ENABLE_ONBOARDING_DEMO` trait in the
-package dependency's trait selection (Xcode 16.3+).
+package dependency's trait selection.
+
+## Liveness verification (iProov)
+
+Enable the `ENABLE_LIVENESS_VERIFICATION` package trait to use
+`WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)` for the integrated
+[iProov](https://github.com/iProov/ios) presence check. No iProov types are exposed by the SDK.
+
+```swift
+dependencies: [
+    .package(
+        url: "https://github.com/wultra/digital-onboarding-apple.git",
+        from: "VERSION_DEFINITION",
+        traits: [.defaults, "ENABLE_LIVENESS_VERIFICATION"]
+    )
+]
+```
+
+If you add the SDK through the Xcode UI, enable the `ENABLE_LIVENESS_VERIFICATION` trait in the package dependency's trait selection.
+See [Presence check](Verifying-User.md#presence-check) for the usage.
+
+<!-- begin box info -->
+With the trait disabled (the default), SwiftPM does not resolve or download iProov.
+`presenceCheckInit` and `presenceCheckSubmit` are available for legacy direct integrations.
+<!-- end -->
 
 ## Async/Await
 

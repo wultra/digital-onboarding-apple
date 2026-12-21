@@ -451,13 +451,47 @@ To create an instance of the `WDODocumentFile`, you can use `WDOScannedDocument.
 
 ## Presence check
 
-To verify that the user is present in front of the phone, a presence check is required. This is suggested by the `presenceCheck` state.
+### Presence check with iProov
 
-When this state is obtained, the following steps need to be done:
+When `status()` reports `.presenceCheck`, use `startPresenceCheck` to initialize the check on the server, run iProov, and send confirmation to the server. This method is available when the `ENABLE_LIVENESS_VERIFICATION` package trait is enabled (see [SDK Integration](SDK-Integration.md#liveness-verification-iproov)):
 
-1. Call `presenceCheckInit` to initialize the presence check on the server. This call returns a dictionary of necessary data for the presence-check library to initialize.
-2. Make the presence check by the third-party library
-3. After the presence check is finished, call `presenceCheckSubmit` to tell the server you finished the process on the device.
+```swift
+@MainActor
+public func startPresenceCheck(
+    from presenter: UIViewController,
+    configuration: WDOPresenceCheckConfiguration = .init(),
+    progressCallback: (@MainActor (WDOPresenceCheckStatus) -> Void)? = nil
+) async throws -> WDOVerificationService.Success
+```
+
+- `presenter` is the view controller on top of which the liveness UI is presented.
+- `configuration` mirrors the iProov options (streaming URL, filter, colors, strings, accessibility, ...). The defaults work out of the box. If the server provides a streaming URL in the presence check attributes, it takes precedence over `configuration.url`.
+- `progressCallback` reports `WDOPresenceCheckStatus`: `retrievingToken`, `starting`, `ready`, `processing(progress:message:)`, `uploadingConfirmation`, `finished`, `userCancel` and `error(WDOPresenceCheckError)`.
+
+The method throws `WDOPresenceCheckError` with one of the following `reason` values: `invalidState`, `alreadyInProgress`, `tokenRetrievalFailed`, `missingVerificationToken`, `invalidStreamingURL`, `userCancelled`, `confirmationUploadFailed` or `vendorError`. The `originalError` property carries the underlying error, if any. When the surrounding `Task` is cancelled, the running check is cancelled and `CancellationError` is thrown.
+
+Cancelling the task does not undo a confirmation that has already been sent. Call `status()` to resync with the server.
+
+When the liveness service reports a failed scan, the confirmation is still sent to the server, which makes the final decision. After the method returns, call `status` to obtain the next state.
+
+```swift
+do {
+    let result = try await verificationService.startPresenceCheck(from: viewController) { status in
+        print("Presence check status: \(status)")
+    }
+    // result.state is `.processing(.verifyingPresence)`, continue with `status`
+} catch let error as WDOPresenceCheckError {
+    // handle the error based on error.reason
+} catch is CancellationError {
+    // the task was cancelled
+}
+```
+
+<!-- begin box info -->
+Your app needs the `NSCameraUsageDescription` key in its `Info.plist`.
+<!-- end -->
+
+For legacy direct integrations with the trait disabled, use `presenceCheckInit` before launching your provider and `presenceCheckSubmit` after the provider finishes.
 
 ## Verify OTP
 
