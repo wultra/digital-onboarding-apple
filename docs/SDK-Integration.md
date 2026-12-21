@@ -74,13 +74,9 @@ package dependency's trait selection.
 
 ## Liveness verification (iProov)
 
-The SDK can perform the presence check with [iProov](https://github.com/iProov/ios) for you. This is opt-in
-and controlled by the `ENABLE_LIVENESS_VERIFICATION` package trait. When the trait is **disabled** (default),
-the `iProov` package is not resolved or downloaded at all and `WDOVerificationService.presenceCheckInit` /
-`presenceCheckSubmit` remain public, so you can integrate any presence-check provider yourself.
-
-When the trait is **enabled**, `presenceCheckInit` and `presenceCheckSubmit` become internal and are replaced by
-`WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)`. No iProov types are exposed by the SDK.
+Enable the `ENABLE_LIVENESS_VERIFICATION` package trait to use
+`WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)` for the integrated
+[iProov](https://github.com/iProov/ios) presence check. No iProov types are exposed by the SDK.
 
 ```swift
 dependencies: [
@@ -94,6 +90,11 @@ dependencies: [
 
 If you add the SDK through the Xcode UI, enable the `ENABLE_LIVENESS_VERIFICATION` trait in the package dependency's trait selection.
 See [Presence check](Verifying-User.md#presence-check) for the usage.
+
+<!-- begin box info -->
+With the trait disabled (the default), SwiftPM does not resolve or download iProov.
+`presenceCheckInit` and `presenceCheckSubmit` are available for legacy direct integrations.
+<!-- end -->
 
 ## Async/Await
 

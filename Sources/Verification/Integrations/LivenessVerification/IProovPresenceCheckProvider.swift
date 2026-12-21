@@ -17,6 +17,7 @@
 #if ENABLE_LIVENESS_VERIFICATION
 
 import UIKit
+import ObjectiveC
 internal import iProov
 
 /// Presence check provider backed by iProov.
@@ -31,7 +32,7 @@ struct IProovPresenceCheckProvider: PresenceCheckProvider {
         onEvent: @escaping @MainActor (PresenceCheckEvent) -> Void
     ) -> PresenceCheckSession {
 
-        let delegate = PresenterDelegate(presenter: presenter)
+        let delegate = IProovPresenterDelegate(presenter: presenter)
         let iProovOptions = options.makeIProovOptions()
         iProovOptions.presentationDelegate = delegate
 
@@ -64,9 +65,9 @@ struct IProovPresenceCheckProvider: PresenceCheckProvider {
     @MainActor
     private final class Session: PresenceCheckSession {
         let session: iProov.Session
-        let delegate: PresenterDelegate // `Options.presentationDelegate` is weak, so it needs to be retained here
+        let delegate: IProovPresenterDelegate // Retain the weak iProov delegate before presentation.
 
-        init(session: iProov.Session, delegate: PresenterDelegate) {
+        init(session: iProov.Session, delegate: IProovPresenterDelegate) {
             self.session = session
             self.delegate = delegate
         }
@@ -78,8 +79,9 @@ struct IProovPresenceCheckProvider: PresenceCheckProvider {
 }
 
 /// Presents and dismisses the iProov UI on top of the presenter provided by the app.
-private final class PresenterDelegate: NSObject, IProovPresentationDelegate {
+final class IProovPresenterDelegate: NSObject, IProovPresentationDelegate {
 
+    private static var associationKey: UInt8 = 0
     private weak var presenter: UIViewController?
 
     init(presenter: UIViewController) {
@@ -96,6 +98,8 @@ private final class PresenterDelegate: NSObject, IProovPresentationDelegate {
             completion?()
             return
         }
+        // The session can end before iProov asks its weak delegate to dismiss the UI.
+        objc_setAssociatedObject(iProovViewController, &Self.associationKey, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         iProovViewController.modalPresentationStyle = .fullScreen // iProov pauses the capture when shown as a sheet
         top.present(iProovViewController, animated: true, completion: completion)
     }

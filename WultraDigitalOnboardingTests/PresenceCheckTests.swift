@@ -33,6 +33,7 @@ private final class FakeBackend: PresenceCheckBackend {
     var initProcessIds: [String] = []
     var submitProcessIds: [String] = []
     var onInit: (() -> Void)?
+    var beforeSubmitResult: (() async -> Void)?
 
     func presenceCheckInit(processId: String) async throws -> [String: Any] {
         initProcessIds.append(processId)
@@ -43,6 +44,7 @@ private final class FakeBackend: PresenceCheckBackend {
     func presenceCheckSubmit(processId: String) async throws -> WDOVerificationService.Success {
         submitCount += 1
         submitProcessIds.append(processId)
+        await beforeSubmitResult?()
         return try submitResult.get()
     }
 }
@@ -50,13 +52,19 @@ private final class FakeBackend: PresenceCheckBackend {
 @MainActor
 private final class FakeSession: PresenceCheckSession {
     var cancelCount = 0
-    func cancel() { cancelCount += 1 }
+    var onCancel: (() -> Void)?
+
+    func cancel() {
+        cancelCount += 1
+        onCancel?()
+    }
 }
 
 @MainActor
 private final class FakeProvider: PresenceCheckProvider {
     /// Events emitted synchronously during the launch. When empty, the test drives the events manually.
     var scriptedEvents: [PresenceCheckEvent] = []
+    var eventsOnCancel: [PresenceCheckEvent] = []
     var session = FakeSession()
     var launchedURL: URL?
     var launchedToken: String?
@@ -72,6 +80,7 @@ private final class FakeProvider: PresenceCheckProvider {
         launchedURL = streamingURL
         launchedToken = token
         emit = onEvent
+        session.onCancel = { [eventsOnCancel] in eventsOnCancel.forEach(onEvent) }
         scriptedEvents.forEach(onEvent)
         return session
     }
@@ -96,7 +105,44 @@ private final class StatusRecorder {
     }
 }
 
+@MainActor
+private final class PresentationSpy: UIViewController {
+    private(set) var didPresent = false
+    private(set) var didDismiss = false
+
+    override func present(_ viewControllerToPresent: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        didPresent = true
+        completion?()
+    }
+
+    override func dismiss(animated: Bool, completion: (() -> Void)? = nil) {
+        didDismiss = true
+        completion?()
+    }
+}
+
 // MARK: - Tests
+
+@MainActor
+struct IProovPresenterDelegateTests {
+    @Test
+    func `presented controller keeps the delegate available for dismissal`() throws {
+        let presenter = PresentationSpy()
+        let presented = PresentationSpy()
+        var delegate: IProovPresenterDelegate? = IProovPresenterDelegate(presenter: presenter)
+        weak var weakDelegate = delegate
+
+        delegate?.present(iProovViewController: presented, completion: nil)
+        delegate = nil
+
+        let dismissalDelegate = try #require(weakDelegate)
+        dismissalDelegate.dismiss(iProovViewController: presented, completion: nil)
+
+        #expect(presenter.didPresent)
+        #expect(presented.modalPresentationStyle == .fullScreen)
+        #expect(presented.didDismiss)
+    }
+}
 
 @MainActor
 struct PresenceCheckRunnerTests {
@@ -263,13 +309,11 @@ struct PresenceCheckRunnerTests {
     func `cancellation during a failing init reports cancellation`() async {
         let backend = FakeBackend()
         backend.initResult = .failure(FakeError())
+        backend.onInit = { withUnsafeCurrentTask { $0?.cancel() } }
         let provider = FakeProvider()
         let recorder = StatusRecorder()
 
-        let task = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            return try await run(backend: backend, provider: provider, recorder: recorder)
-        }
+        let task = Task { try await run(backend: backend, provider: provider, recorder: recorder) }
         do {
             _ = try await task.value
             Issue.record("Expected CancellationError")
@@ -277,11 +321,13 @@ struct PresenceCheckRunnerTests {
         } catch {
             Issue.record("Unexpected error \(error)")
         }
+        #expect(backend.initProcessIds == ["process-1"])
         #expect(provider.emit == nil)
+        #expect(recorder.names == ["retrievingToken", "userCancel"])
     }
 
-    @Test
-    func `cancellation wins over a vendor event delivered before the cancel is processed`() async {
+    @Test(arguments: [false, true])
+    func `cancellation wins over a vendor event delivered before the cancel is processed`(vendorCancelled: Bool) async {
         let backend = FakeBackend()
         let provider = FakeProvider()
         let recorder = StatusRecorder()
@@ -289,7 +335,7 @@ struct PresenceCheckRunnerTests {
         let task = Task { try await run(backend: backend, provider: provider, recorder: recorder) }
         while provider.emit == nil { await Task.yield() }
         task.cancel()
-        provider.emit?(.error(FakeError())) // no yield since cancel(), the cancellation handler has not run yet
+        provider.emit?(vendorCancelled ? .canceled : .error(FakeError()))
 
         do {
             _ = try await task.value
@@ -299,6 +345,7 @@ struct PresenceCheckRunnerTests {
             Issue.record("Unexpected error \(error)")
         }
         #expect(backend.submitCount == 0)
+        #expect(recorder.names == ["retrievingToken", "userCancel"])
     }
 
     @Test
@@ -318,6 +365,36 @@ struct PresenceCheckRunnerTests {
         }
         #expect(recorder.names == ["retrievingToken", "starting", "userCancel"])
         #expect(backend.submitCount == 0)
+    }
+
+    @Test
+    func `synchronous terminal launch callback does not retain the finished session`() async throws {
+        let provider = FakeProvider()
+        provider.scriptedEvents = [.success]
+        weak var finishedSession = provider.session
+
+        _ = try await run(backend: FakeBackend(), provider: provider, recorder: StatusRecorder())
+        provider.emit = nil
+        provider.session = FakeSession()
+
+        #expect(finishedSession == nil)
+    }
+
+    @Test
+    func `synchronous events from session cancellation are ignored`() async {
+        let backend = FakeBackend()
+        let provider = FakeProvider()
+        provider.eventsOnCancel = [.processing(progress: 0.5, message: "Late progress"), .canceled]
+        let recorder = StatusRecorder()
+
+        let task = Task { try await run(backend: backend, provider: provider, recorder: recorder) }
+        while provider.emit == nil { await Task.yield() }
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(provider.session.cancelCount == 1)
+        #expect(backend.submitCount == 0)
+        #expect(recorder.names == ["retrievingToken", "userCancel"])
     }
 
     @Test
@@ -345,25 +422,35 @@ struct PresenceCheckRunnerTests {
         #expect(recorder.names.last == "userCancel")
     }
 
-    @Test
-    func `already cancelled task does not launch or submit`() async {
+    @Test(arguments: [false, true])
+    func `cancellation before init skips the backend and provider`(cancelFromProgress: Bool) async {
         let backend = FakeBackend()
         let provider = FakeProvider()
         let recorder = StatusRecorder()
 
         let task = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            return try await run(backend: backend, provider: provider, recorder: recorder)
+            if !cancelFromProgress {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+            return try await PresenceCheckRunner().run(
+                backend: backend,
+                provider: provider,
+                presenter: presenter,
+                configuration: .init(),
+                progressCallback: { status in
+                    recorder.statuses.append(status)
+                    if cancelFromProgress, case .retrievingToken = status {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+            )
         }
-        do {
-            _ = try await task.value
-            Issue.record("Expected CancellationError")
-        } catch is CancellationError {
-        } catch {
-            Issue.record("Unexpected error \(error)")
-        }
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(backend.initProcessIds.isEmpty)
         #expect(provider.emit == nil)
         #expect(backend.submitCount == 0)
+        #expect(recorder.names == ["retrievingToken", "userCancel"])
     }
 
     @Test
@@ -380,6 +467,53 @@ struct PresenceCheckRunnerTests {
         let provider = FakeProvider()
         provider.scriptedEvents = [.success]
         await expectFailure(.confirmationUploadFailed, recorder: StatusRecorder(), backend: backend, provider: provider)
+    }
+
+    @Test
+    func `cancelling from the uploading confirmation callback skips submit`() async {
+        let backend = FakeBackend()
+        let provider = FakeProvider()
+        provider.scriptedEvents = [.success]
+        let recorder = StatusRecorder()
+
+        let task = Task {
+            try await PresenceCheckRunner().run(
+                backend: backend,
+                provider: provider,
+                presenter: presenter,
+                configuration: .init(),
+                progressCallback: { status in
+                    recorder.statuses.append(status)
+                    if case .uploadingConfirmation = status {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+            )
+        }
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(backend.submitCount == 0)
+        #expect(recorder.names == ["retrievingToken", "uploadingConfirmation", "userCancel"])
+    }
+
+    @Test(arguments: [false, true])
+    func `cancellation during submit wins over its result`(submitFails: Bool) async {
+        let backend = FakeBackend()
+        if submitFails {
+            backend.submitResult = .failure(FakeError())
+        }
+        backend.beforeSubmitResult = {
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        let provider = FakeProvider()
+        provider.scriptedEvents = [.success]
+        let recorder = StatusRecorder()
+
+        let task = Task { try await run(backend: backend, provider: provider, recorder: recorder) }
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(backend.submitCount == 1)
+        #expect(recorder.names == ["retrievingToken", "uploadingConfirmation", "userCancel"])
     }
 
     @Test

@@ -2,9 +2,13 @@
 
 ## TBA
 
-- Added opt-in iProov liveness verification, enabled by the `ENABLE_LIVENESS_VERIFICATION` package trait. When enabled, `WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)` performs the whole presence check and `presenceCheckInit` / `presenceCheckSubmit` become internal. With the trait disabled (default), the public presence check API stays the same and the `iProov` package is not resolved. See [SDK Integration](SDK-Integration.md#liveness-verification-iproov) and [Verifying User](Verifying-User.md#presence-check).
+- Added opt-in iProov liveness verification. Enable the `ENABLE_LIVENESS_VERIFICATION` package trait to use `WDOVerificationService.startPresenceCheck(from:configuration:progressCallback:)`. See [SDK Integration](SDK-Integration.md#liveness-verification-iproov) and [Verifying User](Verifying-User.md#presence-check).
 - **⚠️ BREAKING**: Removed CocoaPods integration (podspec). CocoaPods integration is no longer available due to the fact that the project is in maintenance mode. Please migrate to Swift Package Manager.
-- **⚠️ BREAKING**: Raised the minimum supported iOS version from 13 to 16 (required by the PowerAuth mobile SDK dependencies, Xcode 27 and the iProov integration). The Swift Package Manager tools version was raised to `6.2` (requires Xcode 26.0+).
+- **⚠️ BREAKING**: Raised the minimum supported iOS version from 15 to 16 for the iProov integration. The Swift Package Manager tools version was raised to `6.2` (requires Xcode 26.0+).
+
+## 4.0.0
+
+- **⚠️ BREAKING**: Raised the minimum supported iOS version from 13 to 15 (required by the PowerAuth mobile SDK dependencies and Xcode 27).
 - **⚠️ BREAKING**: Upgraded to **PowerAuth mobile SDK `2.1.x`** and **WultraPowerAuthNetworking `3.0.x`**.
 
 ## 3.1.1

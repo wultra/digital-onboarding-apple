@@ -36,6 +36,7 @@ extension WDOVerificationService: PresenceCheckBackend {
     /// After this method returns, call `status()` to continue.
     ///
     /// Cancelling the surrounding `Task` cancels the running liveness check and throws `CancellationError`.
+    /// If confirmation has already been sent, cancellation does not undo it; call `status()` to resync.
     ///
     /// - Parameters:
     ///   - presenter: View controller that presents the liveness UI.

@@ -55,6 +55,7 @@ final class PresenceCheckRunner {
 
         // 1. Initialize on the server
         progressCallback?(.retrievingToken)
+        try Self.throwIfCancelled(progressCallback)
         let attributes: [String: Any]
         do {
             attributes = try await backend.presenceCheckInit(processId: processId)
@@ -94,7 +95,8 @@ final class PresenceCheckRunner {
         } catch let error as WDOPresenceCheckError {
             try Self.throwIfCancelled(progressCallback)
             if error.reason == .userCancelled {
-                throw error // `.userCancel` status was already reported
+                progressCallback?(.userCancel)
+                throw error
             }
             throw fail(error.reason, error.originalError)
         } catch {
@@ -108,14 +110,18 @@ final class PresenceCheckRunner {
             throw fail(.invalidState)
         }
         progressCallback?(.uploadingConfirmation)
+        try Self.throwIfCancelled(progressCallback)
+        let result: WDOVerificationService.Success
         do {
-            let result = try await backend.presenceCheckSubmit(processId: processId)
-            progressCallback?(.finished)
-            return result
+            result = try await backend.presenceCheckSubmit(processId: processId)
         } catch {
+            try Self.throwIfCancelled(progressCallback)
             D.error("Presence check confirmation failed: \(error)")
             throw fail(.confirmationUploadFailed, error)
         }
+        try Self.throwIfCancelled(progressCallback)
+        progressCallback?(.finished)
+        return result
     }
 
     // MARK: - Private
@@ -146,7 +152,7 @@ final class PresenceCheckRunner {
                     box.cancel()
                     return
                 }
-                box.session = provider.launch(
+                let session = provider.launch(
                     streamingURL: url,
                     token: token,
                     options: options,
@@ -154,6 +160,7 @@ final class PresenceCheckRunner {
                 ) { event in
                     box.handle(event, progressCallback)
                 }
+                box.attach(session)
             }
         } onCancel: {
             Task { @MainActor in box.cancel() }
@@ -166,8 +173,13 @@ final class PresenceCheckRunner {
 private final class LaunchBox {
 
     var continuation: CheckedContinuation<Void, Error>?
-    var session: PresenceCheckSession?
+    private var session: PresenceCheckSession?
     private var isFinished = false
+
+    func attach(_ session: PresenceCheckSession) {
+        guard !isFinished else { return }
+        self.session = session
+    }
 
     func handle(_ event: PresenceCheckEvent, _ progressCallback: (@MainActor (WDOPresenceCheckStatus) -> Void)?) {
         guard !isFinished else { return }
@@ -184,7 +196,6 @@ private final class LaunchBox {
             D.debug("Presence check finished with feedback codes: \(codes)")
             finish(nil)
         case .canceled:
-            progressCallback?(.userCancel)
             finish(WDOPresenceCheckError(reason: .userCancelled))
         case .error(let error):
             finish(WDOPresenceCheckError(reason: .vendorError, originalError: error))
@@ -193,8 +204,9 @@ private final class LaunchBox {
 
     func cancel() {
         guard !isFinished else { return }
-        session?.cancel()
+        let activeSession = session
         finish(CancellationError())
+        activeSession?.cancel()
     }
 
     private func finish(_ error: Error?) {
