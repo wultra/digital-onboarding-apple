@@ -19,6 +19,9 @@ import Testing
 import PowerAuth2
 @testable import WultraDigitalOnboarding
 internal import WultraPowerAuthNetworking
+#if ENABLE_NFC_SCANNING
+internal import ReadID_UI
+#endif
 
 // MARK: - NOTE TO THE TESTS -
 // These tests expect to run against enrollment-onboarding-server that is connected to
@@ -372,6 +375,86 @@ class IntegrationTests: BaseTestClass {
             #expect(paStatus.state == .removed)
         }
     }
+
+    #if ENABLE_NFC_SCANNING
+    @Test(.enabled(if: ReadIDUI.isInternalNFCSupported, "Requires a physical iOS device with NFC hardware"))
+    func `NFC scanning UI E2E on physical device`() async throws {
+        for env in ServerEnvironment.loaded {
+            try await env.test { x in
+                guard let (config, consentRequired) = try await x.startAndActivate() else {
+                    return
+                }
+
+                let startResult = try await x.verification.start(
+                    consentApprovedByUser: consentRequired ? .approved : .notRequired
+                )
+                #expect(startResult.shadowState == .documentsToScanSelect)
+
+                let nfcSupportedTypes: Set<WDODocumentType> = ["PASSPORT", "ID_CARD"]
+                let configuredTypes = config.getDocumentsToScan().map(\.patchedType)
+                let selectedTypes: [WDODocumentType]
+                if !configuredTypes.isEmpty && configuredTypes.allSatisfy({ nfcSupportedTypes.contains($0.uppercased()) }) {
+                    selectedTypes = configuredTypes
+                } else {
+                    let availableNfc = config.documents.groups
+                        .flatMap(\.items)
+                        .map(\.patchedType)
+                        .filter { nfcSupportedTypes.contains($0.uppercased()) }
+                    guard let firstNfc = availableNfc.first else {
+                        throw SimpleError("[\(x.processType)] No NFC-supported document type (PASSPORT/ID_CARD) in configuration")
+                    }
+                    selectedTypes = [firstNfc]
+                }
+
+                let selectResult = try await x.verification.documentsSetSelectedTypes(types: selectedTypes)
+                #expect(selectResult.shadowState == .scanDocument)
+
+                var state = selectResult.state
+                while case .scanDocument(let process) = state, process.nextDocumentToScan != nil {
+                    let presenter = try await MainActor.run { () throws -> UIViewController in
+                        let windowScene = UIApplication.shared.connectedScenes
+                            .compactMap { $0 as? UIWindowScene }
+                            .first { $0.activationState == .foregroundActive }
+                            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                        guard var topController = windowScene?.windows.first(where: \.isKeyWindow)?.rootViewController
+                            ?? windowScene?.windows.first?.rootViewController else {
+                            throw SimpleError("[\(x.processType)] Unable to locate WDOHostApp rootViewController")
+                        }
+                        while let presented = topController.presentedViewController {
+                            topController = presented
+                        }
+                        return topController
+                    }
+
+                    var scanConfig = WDONFCScanConfiguration()
+                    scanConfig.presentationStyle = .modal(.fullScreen)
+                    scanConfig.options.shouldLogToConsole = true
+
+                    let scanResult = try await x.verification.startNFCScan(
+                        from: presenter,
+                        configuration: scanConfig
+                    ) { status in
+                        print("[\(x.processType)] NFC scan status: \(status)")
+                    }
+                    #expect(scanResult.shadowState == .processing)
+
+                    var pollCount = 0
+                    repeat {
+                        pollCount += 1
+                        guard pollCount <= 15 else {
+                            throw SimpleError("[\(x.processType)] Document processing timed out after NFC scan")
+                        }
+                        try await Task.sleep(for: .seconds(3))
+                        state = try await x.verification.status().state
+                    } while state.shadowState == .processing
+                }
+
+                print("[\(x.processType)] State after NFC document scan: \(state.shadowState)")
+                #expect(state.shadowState != .failed)
+            }
+        }
+    }
+    #endif
 }
 
 extension WDOConfigurationResponse {

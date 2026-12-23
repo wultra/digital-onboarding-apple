@@ -181,8 +181,8 @@ enum DocumentStatus: String, Codable {
 
 /// Status of the documents
 struct DocumentStatusResponse: Codable {
-    /// Overall status
-    let status: DocumentStatus
+    /// Overall status reported by the backend (may reflect the process status, e.g. `NOT_INITIALIZED` after advancing phases)
+    let status: String
     /// Status for each document.
     let documents: [Document]
 }

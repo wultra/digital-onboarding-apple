@@ -74,32 +74,96 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
     }
 
     internal var identifyLauncher: IdentifyLauncher = { presenter, presentationStyle, flow, completion in
-        let handler: (ReadIDResult) -> Void = { result in
-            Task { @MainActor in
-                completion(ReadIDNFCScanningAdapter.mapReadIDResult(result))
-            }
+        guard let baseURL = URL(string: flow.baseUrl),
+              let oauthToken = flow.oauthToken else {
+            throw WDONFCScanError(reason: .invalidConfiguration)
         }
-        switch presentationStyle {
-        case .modal(let modalStyle):
-            try ReadIDUI.identify(
-                from: presenter,
-                modalPresentationStyle: modalStyle,
-                flow: flow,
-                handler: handler
-            )
-        case .push(let lastViewController):
-            guard let navigationController = (presenter as? UINavigationController) ?? presenter.navigationController else {
+
+        let navigationController: UINavigationController?
+        if case .push = presentationStyle {
+            guard let nav = (presenter as? UINavigationController) ?? presenter.navigationController else {
                 throw WDONFCScanError(
                     reason: .invalidConfiguration,
                     originalError: WDOError(message: "Push presentation requires a UINavigationController.")
                 )
             }
-            try ReadIDUI.identify(
-                on: navigationController,
-                lastViewController: lastViewController,
-                flow: flow,
-                handler: handler
-            )
+            navigationController = nav
+        } else {
+            navigationController = nil
+        }
+
+        let connectorConfig: ConnectorConfiguration
+        do {
+            if let alePins = flow.applicationLevelEncryptionPins, !alePins.isEmpty {
+                connectorConfig = try ConnectorConfiguration(
+                    baseURL: baseURL,
+                    oAuthToken: oauthToken,
+                    applicationLevelEncryptionPins: alePins
+                )
+            } else {
+                connectorConfig = ConnectorConfiguration(
+                    baseURL: baseURL,
+                    oAuthToken: oauthToken
+                )
+            }
+        } catch {
+            throw WDONFCScanError(reason: .invalidConfiguration, originalError: error)
+        }
+
+        ReadIDSession.newSession(connectorConfiguration: connectorConfig) { session, error in
+            Task { @MainActor in
+                guard let session, error == nil else {
+                    D.error("ReadIDSession.newSession failed: \(String(describing: error))")
+                    completion(.failure(WDONFCScanError(
+                        reason: .vendorError,
+                        originalError: error ?? WDOError(message: "Failed to create NFC scanning session.")
+                    )))
+                    return
+                }
+
+                session.opaqueId = flow.opaqueID
+                flow.readIDSession = session
+                let precreatedSessionId = session.sessionId
+                D.debug("ReadID session created: sessionId=\(precreatedSessionId)")
+
+                let handler: (ReadIDResult) -> Void = { result in
+                    Task { @MainActor in
+                        completion(ReadIDNFCScanningAdapter.mapReadIDResult(
+                            result,
+                            fallbackSessionId: precreatedSessionId
+                        ))
+                    }
+                }
+
+                do {
+                    switch presentationStyle {
+                    case .modal(let modalStyle):
+                        try ReadIDUI.identify(
+                            from: presenter,
+                            modalPresentationStyle: modalStyle,
+                            flow: flow,
+                            handler: handler
+                        )
+                    case .push(let lastViewController):
+                        guard let navigationController else {
+                            completion(.failure(WDONFCScanError(reason: .invalidConfiguration)))
+                            return
+                        }
+                        try ReadIDUI.identify(
+                            on: navigationController,
+                            lastViewController: lastViewController,
+                            flow: flow,
+                            handler: handler
+                        )
+                    }
+                } catch let error as ReadIDError {
+                    completion(.failure(ReadIDNFCScanningAdapter.mapReadIDError(error)))
+                } catch let error as WDONFCScanError {
+                    completion(.failure(error))
+                } catch {
+                    completion(.failure(WDONFCScanError(reason: .vendorError, originalError: error)))
+                }
+            }
         }
     }
 
@@ -306,7 +370,10 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
 
     // MARK: - Result & Error Mapping
 
-    private static func mapReadIDResult(_ result: ReadIDResult) -> NFCScanAdapterResult {
+    private static func mapReadIDResult(
+        _ result: ReadIDResult,
+        fallbackSessionId: String? = nil
+    ) -> NFCScanAdapterResult {
         switch result {
         case .success(let data):
             let readIDSession: ReadIDSession?
@@ -314,15 +381,19 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
 
             switch data {
             case .VIZNFC(let viz, let nfc):
+                D.debug("ReadID result: .success(.VIZNFC), nfcSession=\(nfc.readIDSession != nil), vizSession=\(viz.readIDSession != nil)")
                 readIDSession = nfc.readIDSession ?? viz.readIDSession
                 vizResult = viz
             case .NFCOnly(let nfc):
+                D.debug("ReadID result: .success(.NFCOnly), nfcSession=\(nfc.readIDSession != nil)")
                 readIDSession = nfc.readIDSession
                 vizResult = nil
             case .VIZOnly(let viz):
+                D.debug("ReadID result: .success(.VIZOnly), vizSession=\(viz.readIDSession != nil)")
                 readIDSession = viz.readIDSession
                 vizResult = viz
             @unknown default:
+                D.error("ReadID result: .success(unknown payload)")
                 return .failure(WDONFCScanError(
                     reason: .vendorError,
                     originalError: WDOError(message: "Unsupported NFC scan result payload.")
@@ -331,7 +402,9 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
 
             // Do NOT call readIDSession.finish() on mobile: Wultra enrollment-server owns
             // finishSession() + getSession() synchronously during POST /api/identity/document/verify.
-            guard let sessionId = readIDSession?.sessionId, isValidSessionId(sessionId) else {
+            let candidates = [readIDSession?.sessionId, fallbackSessionId].compactMap { $0 }
+            guard let sessionId = candidates.first(where: isValidSessionId) else {
+                D.error("ReadID scan succeeded without a valid sessionId (candidates: \(candidates))")
                 return .failure(WDONFCScanError(
                     reason: .vendorError,
                     originalError: WDOError(message: "NFC scan succeeded without a valid session identifier.")
@@ -339,11 +412,14 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
             }
 
             let country = extractCountry(session: readIDSession, vizResult: vizResult)
+            D.debug("ReadID scan succeeded: sessionId=\(sessionId), country=\(country ?? "nil")")
             return .success(NFCScanAdapterSuccess(sessionId: sessionId, country: country))
 
         case .failure(let failure, _):
+            D.error("ReadID result: .failure(reason=\(failure.failureReason))")
             return mapFailureReason(failure.failureReason)
         @unknown default:
+            D.error("ReadID result: unknown case")
             return .failure(WDONFCScanError(
                 reason: .vendorError,
                 originalError: WDOError(message: "Unknown NFC scan result.")

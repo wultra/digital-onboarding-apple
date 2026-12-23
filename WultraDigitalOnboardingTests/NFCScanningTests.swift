@@ -44,6 +44,30 @@ struct NFCBackendModelTests {
     }
 
     @Test
+    func `DocumentStatusResponse decodes when overall status reflects a subsequent phase`() throws {
+        let json = """
+        {
+            "documents": [
+                {
+                    "country": "CZE",
+                    "id": "3d9016f6-cec2-4d4e-8713-9691e479e04c",
+                    "side": "FRONT",
+                    "status": "ACCEPTED",
+                    "type": "PASSPORT"
+                }
+            ],
+            "status": "NOT_INITIALIZED"
+        }
+        """.data(using: .utf8)!
+
+        let response = try JSONDecoder().decode(DocumentStatusResponse.self, from: json)
+        #expect(response.status == "NOT_INITIALIZED")
+        #expect(response.documents.count == 1)
+        #expect(response.documents.first?.status == .accepted)
+        #expect(response.documents.first?.type == "PASSPORT")
+    }
+
+    @Test
     func `scan process uses latest server row and treats FAILED without errors as rejected`() {
         let process = WDOVerificationScanProcess(types: ["ID_CARD", "PASSPORT"])
 
