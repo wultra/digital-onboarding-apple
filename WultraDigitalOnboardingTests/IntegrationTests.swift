@@ -14,6 +14,7 @@
 // and limitations under the License.
 //
 
+import AVFoundation
 import UIKit
 import Testing
 import PowerAuth2
@@ -377,11 +378,47 @@ class IntegrationTests: BaseTestClass {
         }
     }
 
-    #if ENABLE_NFC_SCANNING
-    @Test(.enabled(if: ReadIDUI.isInternalNFCSupported, "Requires a physical iOS device with NFC hardware"))
-    func `NFC scanning UI E2E on physical device`() async throws {
+    #if ENABLE_NFC_SCANNING && ENABLE_LIVENESS_VERIFICATION
+    @Test(.enabled(
+        if: ReadIDUI.isInternalNFCSupported && AVCaptureDevice.default(for: .video) != nil,
+        "Requires a physical iOS device with NFC hardware and a real camera"
+    ))
+    func `full semi-automated onboarding UI E2E on physical device`() async throws {
         for env in ServerEnvironment.loaded {
             try await env.test { x in
+                func topPresenter() async throws -> UIViewController {
+                    try await MainActor.run {
+                        let windowScene = UIApplication.shared.connectedScenes
+                            .compactMap { $0 as? UIWindowScene }
+                            .first { $0.activationState == .foregroundActive }
+                            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                        guard var topController = windowScene?.windows.first(where: \.isKeyWindow)?.rootViewController
+                            ?? windowScene?.windows.first?.rootViewController else {
+                            throw SimpleError("[\(x.processType)] Unable to locate WDOHostApp rootViewController")
+                        }
+                        while let presented = topController.presentedViewController {
+                            topController = presented
+                        }
+                        return topController
+                    }
+                }
+
+                func waitForNonProcessingStatus() async throws -> WDOVerificationState {
+                    let pollIntervalSeconds = 3
+                    let maxRetries = 20
+                    var statusResult = try await x.verification.status()
+                    var retryCount = 0
+                    while statusResult.state.shadowState == .processing {
+                        retryCount += 1
+                        guard retryCount <= maxRetries else {
+                            throw SimpleError("[\(x.processType)] Processing timed out after \(maxRetries * pollIntervalSeconds)s")
+                        }
+                        try await Task.sleep(for: .seconds(pollIntervalSeconds))
+                        statusResult = try await x.verification.status()
+                    }
+                    return statusResult.state
+                }
+
                 guard let (config, consentRequired) = try await x.startAndActivate() else {
                     return
                 }
@@ -410,23 +447,10 @@ class IntegrationTests: BaseTestClass {
                 let selectResult = try await x.verification.documentsSetSelectedTypes(types: selectedTypes)
                 #expect(selectResult.shadowState == .scanDocument)
 
+                // 1. Document scan via Signicat ReadID NFC UI
                 var state = selectResult.state
                 while case .scanDocument(let process) = state, process.nextDocumentToScan != nil {
-                    let presenter = try await MainActor.run { () throws -> UIViewController in
-                        let windowScene = UIApplication.shared.connectedScenes
-                            .compactMap { $0 as? UIWindowScene }
-                            .first { $0.activationState == .foregroundActive }
-                            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-                        guard var topController = windowScene?.windows.first(where: \.isKeyWindow)?.rootViewController
-                            ?? windowScene?.windows.first?.rootViewController else {
-                            throw SimpleError("[\(x.processType)] Unable to locate WDOHostApp rootViewController")
-                        }
-                        while let presented = topController.presentedViewController {
-                            topController = presented
-                        }
-                        return topController
-                    }
-
+                    let presenter = try await topPresenter()
                     var scanConfig = WDONFCScanConfiguration()
                     scanConfig.presentationStyle = .modal(.fullScreen)
                     scanConfig.options.shouldLogToConsole = true
@@ -438,20 +462,60 @@ class IntegrationTests: BaseTestClass {
                         print("[\(x.processType)] NFC scan status: \(status)")
                     }
                     #expect(scanResult.shadowState == .processing)
+                    state = try await waitForNonProcessingStatus()
+                }
+                print("[\(x.processType)] State after NFC document scan: \(state.shadowState)")
 
-                    var pollCount = 0
-                    repeat {
-                        pollCount += 1
-                        guard pollCount <= 15 else {
-                            throw SimpleError("[\(x.processType)] Document processing timed out after NFC scan")
-                        }
-                        try await Task.sleep(for: .seconds(3))
-                        state = try await x.verification.status().state
-                    } while state.shadowState == .processing
+                // 2. Presence check via iProov liveness UI
+                while state.shadowState == .presenceCheck {
+                    let presenter = try await topPresenter()
+                    let presenceResult = try await x.verification.startPresenceCheck(
+                        from: presenter
+                    ) { status in
+                        print("[\(x.processType)] Presence check status: \(status)")
+                    }
+                    #expect(presenceResult.shadowState == .processing)
+                    state = try await waitForNonProcessingStatus()
+                }
+                print("[\(x.processType)] State after presence check: \(state.shadowState)")
+
+                // 3. OTP verification
+                if state.shadowState == .otp {
+                    let otp = try await x.verification.getOTP(strategy: env.otpGetDetailStrategy)
+                    let otpResult = try await x.verification.verifyOTP(otp: otp)
+                    state = otpResult.state
+                    if state.shadowState == .processing {
+                        state = try await waitForNonProcessingStatus()
+                    }
                 }
 
-                print("[\(x.processType)] State after NFC document scan: \(state.shadowState)")
-                #expect(state.shadowState != .failed)
+                // 4. Activation finish (optional step based on server config)
+                if state.shadowState == .activationFinish {
+                    let newPa = try PowerAuthSDK(configuration: .init(
+                        instanceId: UUID().uuidString,
+                        baseEndpointUrl: env.esUrl,
+                        configuration: env.mobileConfig
+                    ))
+                    let password = PowerAuthPassword(string: "1234")
+                    let finishResult = try await x.verification.finishActivation(
+                        newPowerAuthInstance: newPa,
+                        newActivationName: UIDevice.current.name,
+                        newPassword: password,
+                        validatePassword: false,
+                        userIdentification: nil
+                    )
+                    state = finishResult.state
+
+                    let origPaStatus = try await x.powerAuth.fetchActivationStatus()
+                    #expect(origPaStatus.state == .removed)
+
+                    let newPaStatus = try await newPa.fetchActivationStatus()
+                    #expect(newPaStatus.state == .active)
+                    #expect(newPaStatus.needVerification == false)
+                }
+
+                print("[\(x.processType)] Final onboarding state: \(state.shadowState)")
+                #expect(state.shadowState == .success)
             }
         }
     }
