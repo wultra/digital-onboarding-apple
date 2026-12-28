@@ -14,7 +14,7 @@ Elevate your standard device activation, user login, and request signing scenari
 
 | Requirement  |      Value          |  
 |--------------|---------------------|
-| Min. system  |  __iOS 15__         | 
+| Min. system  |  __iOS 16__         | 
 | Integration  |  __SPM__            | 
 
 > CocoaPods integration is no longer available due to the fact that the project is in maintenance mode. Please migrate to Swift Package Manager.
