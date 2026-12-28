@@ -191,7 +191,7 @@ class IntegrationTests: BaseTestClass {
             // presence check
             if state.shadowState == .presenceCheck {
                 // init the presence check (server-side)
-                let processId = try #require(x.verification.lastStatus?.processId)
+                let processId = try #require(x.verification.flow.processId)
                 _ = try await x.verification.presenceCheckInit(processId: processId)
                 // with mocked services, we don't need an actual 3rd party SDK — just submit
                 _ = try await x.verification.presenceCheckSubmit(processId: processId)

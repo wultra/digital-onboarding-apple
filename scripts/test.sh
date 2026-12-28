@@ -16,7 +16,8 @@ function getSimulatorDestination {
 }
 
 CONFIG_JSON=""
-ENABLE_NFC=false
+ENABLE_LIVENESS=true
+ENABLE_NFC=true
 UNIT_ONLY=false
 
 # Parse parameters of this script
@@ -26,6 +27,14 @@ do
 		-config)
 			CONFIG_JSON="$2"
 			shift
+			shift
+			;;
+		-liveness|--liveness)
+			ENABLE_LIVENESS=true
+			shift
+			;;
+		-no-liveness|--no-liveness)
+			ENABLE_LIVENESS=false
 			shift
 			;;
 		-nfc|--nfc)
@@ -89,11 +98,15 @@ DESTINATION=$(getSimulatorDestination)
 
 echo "Simulator to use: ${DESTINATION}"
 
-EXTRA_XCODEBUILD_ARGS=()
-
-if [[ "${ENABLE_NFC}" != true ]]; then
-  EXTRA_XCODEBUILD_ARGS+=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG ENABLE_ONBOARDING_DEMO")
+COMPILATION_CONDITIONS="DEBUG ENABLE_ONBOARDING_DEMO"
+if [[ "${ENABLE_LIVENESS}" == true ]]; then
+  COMPILATION_CONDITIONS="${COMPILATION_CONDITIONS} ENABLE_LIVENESS_VERIFICATION"
 fi
+if [[ "${ENABLE_NFC}" == true ]]; then
+  COMPILATION_CONDITIONS="${COMPILATION_CONDITIONS} ENABLE_NFC_SCANNING"
+fi
+
+EXTRA_XCODEBUILD_ARGS=("SWIFT_ACTIVE_COMPILATION_CONDITIONS=${COMPILATION_CONDITIONS}")
 
 if [[ "${UNIT_ONLY}" == true ]]; then
   EXTRA_XCODEBUILD_ARGS+=("-skip-testing:WultraDigitalOnboardingTests/IntegrationTests")

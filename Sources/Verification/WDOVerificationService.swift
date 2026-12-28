@@ -39,7 +39,6 @@ public class WDOVerificationService: WDOBaseService {
     // MARK: - Internal properties
 
     internal let flow = VerificationFlowState()
-    var lastStatus: IdentityStatusResponse? { flow.snapshot.status }
 
     #if ENABLE_NFC_SCANNING
     /// Coordinates integrated NFC scanning (re-entrancy lock, vendor adapter, backend transport).

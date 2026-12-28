@@ -20,13 +20,13 @@ import UIKit
 
 extension WDOVerificationService: PresenceCheckBackend {
 
-    var presenceCheckProcessId: String? { lastStatus?.processId }
+    var presenceCheckProcessId: String? { flow.processId }
 
     var isInPresenceCheckState: Bool {
-        guard let lastStatus, case .presenceCheck? = try? VerificationStatus.from(status: lastStatus) else {
-            return false
+        if case .presenceCheck = flow.snapshot.state {
+            return true
         }
-        return true
+        return false
     }
 
     /// Performs the whole presence check: initializes it on the server, runs the liveness check
