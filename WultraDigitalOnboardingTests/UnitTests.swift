@@ -1060,15 +1060,24 @@ struct CancellableAsyncOperationTests {
     func `task cancellation cancels operation and ignores late completion`() async throws {
         let operation = BlockOperation {}
         var savedDone: ((Int) -> Void)?
+        var startedContinuation: CheckedContinuation<Void, Never>?
 
         let task = Task { @MainActor in
             try await CancellableAsyncOperation.run { (done: @escaping (Int) -> Void) in
                 savedDone = done
+                startedContinuation?.resume()
+                startedContinuation = nil
                 return operation
             }
         }
 
-        await Task.yield()
+        await withCheckedContinuation { continuation in
+            if savedDone != nil {
+                continuation.resume()
+            } else {
+                startedContinuation = continuation
+            }
+        }
         task.cancel()
 
         do {

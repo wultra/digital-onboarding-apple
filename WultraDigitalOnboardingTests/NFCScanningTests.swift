@@ -676,7 +676,7 @@ struct NFCScanningOrchestrationTests {
         let adapter = ReadIDNFCScanningAdapter()
         var capturedCompletion: (@MainActor (NFCScanAdapterResult) -> Void)?
 
-        adapter.identifyLauncher = { _, _, _, completion in
+        adapter.identifyLauncher = { _, _, _, _, completion in
             capturedCompletion = completion
             withUnsafeCurrentTask { $0?.cancel() }
         }
@@ -718,7 +718,7 @@ struct NFCScanningOrchestrationTests {
         #expect(!adapter.isVendorSessionActive)
 
         // Subsequent scan can now succeed normally
-        adapter.identifyLauncher = { _, _, _, completion in
+        adapter.identifyLauncher = { _, _, _, _, completion in
             completion(.success(NFCScanAdapterSuccess(sessionId: "fresh-sess", country: "CZE")))
         }
         let result = try await adapter.runScan(

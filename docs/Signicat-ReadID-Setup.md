@@ -84,12 +84,25 @@ If Xcode was open, **restart Xcode** after updating `registries.json`. The first
 
 ## 4. CI / Automated Builds
 
-In CI, provide `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as secrets (no `--profile` flag is needed when using environment variables). At the start of each job before resolving packages:
+In headless macOS CI environments, avoid storing the token in the macOS login Keychain — `xcodebuild` can hang indefinitely waiting for an interactive Keychain permission prompt. Instead, provide `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as CI secrets, fetch the token with `aws codeartifact get-authorization-token`, write it to `~/.netrc` (`chmod 600`), ensure `~/.swiftpm/configuration/registries.json` configures the `readid` scope (step 3), and pass `-packageAuthorizationProvider netrc` to `xcodebuild`:
 
-1. Run the step 2 commands (including creating the temporary helper `Package.swift` outside your repository, without `--profile signicat-readid`).
-2. Ensure the `readid` registry scope is available via `~/.swiftpm/configuration/registries.json` or a committed `<YourApp>.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/configuration/registries.json`.
+```bash
+TOKEN=$(aws codeartifact get-authorization-token \
+  --domain readid \
+  --domain-owner 101014119721 \
+  --region eu-west-1 \
+  --query authorizationToken \
+  --output text)
 
-The token is stored in the macOS login Keychain, which must be unlocked (this is the default on GitHub-hosted macOS runners).
+cat > ~/.netrc <<EOF
+machine readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com
+login token
+password ${TOKEN}
+EOF
+chmod 600 ~/.netrc
+```
+
+Tokens expire after 12 hours, so fetch a fresh token at the start of each CI job.
 
 ## Troubleshooting
 

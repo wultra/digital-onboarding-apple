@@ -63,6 +63,7 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
         _ presenter: UIViewController,
         _ presentationStyle: WDONFCScanConfiguration.PresentationStyle,
         _ flow: NFCWithAccessControlFlow,
+        _ isCancelled: @escaping @MainActor () -> Bool,
         _ completion: @escaping @MainActor @Sendable (NFCScanAdapterResult) -> Void
     ) throws -> Void
 
@@ -73,7 +74,7 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
         activeSessionId != nil
     }
 
-    internal var identifyLauncher: IdentifyLauncher = { presenter, presentationStyle, flow, completion in
+    internal var identifyLauncher: IdentifyLauncher = { presenter, presentationStyle, flow, isCancelled, completion in
         guard let baseURL = URL(string: flow.baseUrl),
               let oauthToken = flow.oauthToken else {
             throw WDONFCScanError(reason: .invalidConfiguration)
@@ -112,6 +113,11 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
 
         ReadIDSession.newSession(connectorConfiguration: connectorConfig) { session, error in
             Task { @MainActor in
+                // Skip presenting the scanner UI if the task was cancelled while creating the session.
+                guard !isCancelled() else {
+                    completion(.userCancelled)
+                    return
+                }
                 guard let session, error == nil else {
                     D.error("ReadIDSession.newSession failed: \(String(describing: error))")
                     completion(.failure(WDONFCScanError(
@@ -189,11 +195,14 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
         )
 
         let sessionId = UUID()
+        let cancelOperation = BlockOperation {}
         return try await CancellableAsyncOperation.run { done in
-            // ReadID has no API to dismiss the UI on task cancellation. Only its own callback releases it.
+            // ReadID has no API to dismiss the UI once presented. Only its own callback releases `activeSessionId`,
+            // while `cancelOperation` prevents presenting the UI if cancelled before `newSession` completes.
             activeSessionId = sessionId
             do {
-                try identifyLauncher(presenter, configuration.presentationStyle, flow) { [weak self] result in
+                let isCancelled: @MainActor () -> Bool = { cancelOperation.isCancelled }
+                try identifyLauncher(presenter, configuration.presentationStyle, flow, isCancelled) { [weak self] result in
                     if self?.activeSessionId == sessionId { self?.activeSessionId = nil }
                     done(result)
                 }
@@ -203,7 +212,7 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
                 if let error = error as? WDONFCScanError { throw error }
                 throw WDONFCScanError(reason: .vendorError)
             }
-            return nil
+            return cancelOperation
         }
     }
 

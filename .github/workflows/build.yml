@@ -20,15 +20,35 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.SIGNICAT_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.SIGNICAT_AWS_SECRET_ACCESS_KEY }}
         run: |
-          mkdir -p /tmp/readid-codeartifact && cd /tmp/readid-codeartifact
-          [ -f Package.swift ] || swift package init --type empty
-          aws codeartifact login --tool swift \
+          TOKEN=$(aws codeartifact get-authorization-token \
             --domain readid \
             --domain-owner 101014119721 \
-            --repository ios-ui-saas \
-            --namespace readid \
-            --region eu-west-1
+            --region eu-west-1 \
+            --query authorizationToken \
+            --output text)
+          cat > ~/.netrc <<EOF
+          machine readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com
+          login token
+          password ${TOKEN}
+          EOF
+          chmod 600 ~/.netrc
           mkdir -p ~/.swiftpm/configuration
-          cp .swiftpm/configuration/registries.json ~/.swiftpm/configuration/registries.json
+          cat > ~/.swiftpm/configuration/registries.json <<'EOF'
+          {
+            "authentication" : {
+              "readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com" : {
+                "loginAPIPath" : "/swift/ios-ui-saas/login",
+                "type" : "token"
+              }
+            },
+            "registries" : {
+              "readid" : {
+                "supportsAvailability" : false,
+                "url" : "https://readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com/swift/ios-ui-saas/"
+              }
+            },
+            "version" : 1
+          }
+          EOF
       - name: Run build script
         run: sh ./scripts/build.sh

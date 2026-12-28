@@ -82,12 +82,18 @@ printLogs() {
 # make sure that we search for log files even on exit
 trap printLogs EXIT
 
+PACKAGE_AUTH_ARGS=()
+if [[ "${CI:-}" == "true" ]]; then
+  PACKAGE_AUTH_ARGS+=("-packageAuthorizationProvider" "netrc")
+fi
+
 echo "Resolving Swift Package Manager dependencies"
 
 xcrun xcodebuild \
   -derivedDataPath "${BUILD_FOLDER}" \
   -project "${XCODE_PROJECT}" \
   -scheme "${XCODE_SCHEME}" \
+  ${PACKAGE_AUTH_ARGS[@]+"${PACKAGE_AUTH_ARGS[@]}"} \
   -resolvePackageDependencies
 
 # Resolve the newest available iOS Simulator destination through the shared Node helper.
@@ -121,6 +127,7 @@ xcrun xcodebuild \
   -destination "${DESTINATION}" \
   -parallel-testing-enabled NO \
   -configuration "Debug" \
+  ${PACKAGE_AUTH_ARGS[@]+"${PACKAGE_AUTH_ARGS[@]}"} \
   ${EXTRA_XCODEBUILD_ARGS[@]+"${EXTRA_XCODEBUILD_ARGS[@]}"} \
   test
 
