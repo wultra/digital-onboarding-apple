@@ -22,9 +22,9 @@ public class WDOVerificationScanProcess {
     /// All documents that need to be scanned.
     public let documents: [WDOScannedDocument]
 
-    /// Which document should be scanned next. `nil` when all documents are uploaded and accepted.
+    /// Which document should be scanned next. `nil` when all documents are uploaded and accepted (or awaiting processing).
     public var nextDocumentToScan: WDOScannedDocument? {
-        documents.first { $0.uploadState != .accepted }
+        documents.first { $0.sides.isEmpty || $0.uploadState == .rejected }
     }
 
     // internal init
@@ -51,7 +51,10 @@ public class WDOScannedDocument {
             return .notUploaded
         }
         // if any side is rejected, consider whole document rejected
-        return sides.contains { $0.uploadState == .rejected } ? .rejected : .accepted
+        if sides.contains(where: { $0.uploadState == .rejected }) {
+            return .rejected
+        }
+        return sides.allSatisfy({ $0.uploadState == .accepted }) ? .accepted : .notUploaded
     }
 
     /// Sides of the document that were uploaded on the server.
@@ -63,17 +66,20 @@ public class WDOScannedDocument {
     }
 
     fileprivate func processServerData(documents: [Document]) {
-        sides = documents.map {
-            .init(
-                type: .from(apiType: $0.side), serverId: $0.id,
-                uploadState: $0.errors?.isEmpty == false ? .rejected : .accepted)
+        sides = documents.map { doc in
+            let state: UploadState = switch doc.action {
+            case .error: .rejected
+            case .proceed: .accepted
+            case .wait: .notUploaded
+            }
+            return .init(type: .from(apiType: doc.side), serverId: doc.id, uploadState: state)
         }
     }
 
     /// State of the document on the server.
     public enum UploadState {
 
-        /// The document was not uploaded yet.
+        /// The document has no uploaded sides yet, or the server is still processing them.
         case notUploaded
 
         /// The document was accepted by the server.
@@ -89,7 +95,7 @@ public class WDOScannedDocument {
         /// Type of the side.
         public let type: WDODocumentSide
 
-        /// ID on the server. Use this ID in case of an reupload
+        /// ID on the server. Use this ID when reuploading.
         public let serverId: String
 
         /// Upload state of the document
@@ -113,7 +119,7 @@ extension WDOVerificationScanProcess {
                         WDOScannedDocument.Side(
                             type: cachedSide.side == .front ? .front : .back,
                             serverId: cachedSide.serverId,
-                            uploadState: cachedSide.uploadState == .accepted ? .accepted : .rejected
+                            uploadState: cachedSide.uploadState.asPublic
                         )
                     }
                 )
@@ -138,12 +144,15 @@ extension WDOVerificationScanProcess {
         self.init(types: types)
     }
 
-    func feed(_ serverData: [Document]) {
-        for group in Dictionary(grouping: serverData, by: { $0.type }) {
+    @discardableResult
+    func feed(_ serverData: [Document]) -> [Document] {
+        let latest = serverData.latestPerTypeAndSide()
+        for group in Dictionary(grouping: latest, by: { $0.type }) {
             if let document = documents.first(where: { $0.type == group.key }) {
                 document.processServerData(documents: group.value)
             }
         }
+        return latest
     }
 
     private enum CacheVersion: String {
@@ -178,6 +187,23 @@ extension WDOVerificationScanProcess {
             enum UploadState: String, Codable {
                 case accepted
                 case rejected
+                case notUploaded
+
+                var asPublic: WDOScannedDocument.UploadState {
+                    switch self {
+                    case .accepted: return .accepted
+                    case .rejected: return .rejected
+                    case .notUploaded: return .notUploaded
+                    }
+                }
+
+                static func from(_ state: WDOScannedDocument.UploadState) -> Self {
+                    switch state {
+                    case .accepted: return .accepted
+                    case .rejected: return .rejected
+                    case .notUploaded: return .notUploaded
+                    }
+                }
             }
         }
     }
@@ -192,7 +218,7 @@ extension WDOVerificationScanProcess {
                         CacheV2.CachedSide(
                             side: side.type == .front ? .front : .back,
                             serverId: side.serverId,
-                            uploadState: side.uploadState == .accepted ? .accepted : .rejected
+                            uploadState: .from(side.uploadState)
                         )
                     }
                 )
@@ -203,5 +229,32 @@ extension WDOVerificationScanProcess {
             throw WDOVerificationScanProcess.CacheError.encodingFailed
         }
         return string
+    }
+
+    // MARK: - Keychain Cache
+
+    /// Keychain key scoped to `processId` so cached scan progress is isolated per verification process.
+    private static func keychainKey(for processId: String) -> String { "wdocp_\(processId)" }
+
+    /// Loads a previously persisted scan process for `processId` from Keychain.
+    static func loadFromCache(for processId: String) -> WDOVerificationScanProcess? {
+        guard let data = KeychainWrapper.standard.string(forKey: keychainKey(for: processId)) else {
+            return nil
+        }
+        return WDOVerificationScanProcess(cacheData: data)
+    }
+
+    /// Persists this scan process to Keychain under `processId`.
+    func saveToCache(for processId: String) {
+        if let cacheData = try? dataForCache() {
+            KeychainWrapper.standard.set(cacheData, forKey: Self.keychainKey(for: processId))
+        } else {
+            D.error("Failed to encode cache v2 - process will not be cached")
+        }
+    }
+
+    /// Removes any cached scan process for `processId` from Keychain.
+    static func clearCache(for processId: String) {
+        KeychainWrapper.standard.removeObject(forKey: keychainKey(for: processId))
     }
 }

@@ -166,7 +166,7 @@ class TestHelper {
         }
         
         if state.shadowState == .presenceCheck {
-            let processId = try #require(verification.lastStatus?.processId)
+            let processId = try #require(verification.flow.processId)
             _ = try await verification.presenceCheckInit(processId: processId)
             _ = try await verification.presenceCheckSubmit(processId: processId)
             state = try await waitForNonProcessingStatus()

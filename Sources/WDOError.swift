@@ -17,9 +17,12 @@
 import Foundation
 
 /// Error class for unexpected or unhadled errors in the SDK
-public class WDOError: Error {
+public class WDOError: Error, LocalizedError, CustomStringConvertible {
     
     let localizedDescription: String
+
+    public var errorDescription: String? { localizedDescription }
+    public var description: String { localizedDescription }
     
     init(message: String) {
         localizedDescription = message

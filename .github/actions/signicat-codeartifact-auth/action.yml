@@ -1,0 +1,50 @@
+name: Signicat AWS CodeArtifact Auth
+description: Authenticates SwiftPM/xcodebuild with Signicat's ReadID AWS CodeArtifact registry via ~/.netrc.
+
+inputs:
+  aws-access-key-id:
+    description: AWS access key ID for Signicat CodeArtifact
+    required: true
+  aws-secret-access-key:
+    description: AWS secret access key for Signicat CodeArtifact
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Configure CodeArtifact token and SwiftPM registry
+      shell: bash
+      env:
+        AWS_ACCESS_KEY_ID: ${{ inputs.aws-access-key-id }}
+        AWS_SECRET_ACCESS_KEY: ${{ inputs.aws-secret-access-key }}
+      run: |
+        TOKEN=$(aws codeartifact get-authorization-token \
+          --domain readid \
+          --domain-owner 101014119721 \
+          --region eu-west-1 \
+          --query authorizationToken \
+          --output text)
+        cat > ~/.netrc <<EOF
+        machine readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com
+        login token
+        password ${TOKEN}
+        EOF
+        chmod 600 ~/.netrc
+        mkdir -p ~/.swiftpm/configuration
+        cat > ~/.swiftpm/configuration/registries.json <<'EOF'
+        {
+          "authentication" : {
+            "readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com" : {
+              "loginAPIPath" : "/swift/ios-ui-saas/login",
+              "type" : "token"
+            }
+          },
+          "registries" : {
+            "readid" : {
+              "supportsAvailability" : false,
+              "url" : "https://readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com/swift/ios-ui-saas/"
+            }
+          },
+          "version" : 1
+        }
+        EOF

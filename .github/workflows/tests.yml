@@ -16,8 +16,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Set proper xcode version
         run: sh ./scripts/xcodeselect.sh
+      - name: Authenticate with Signicat AWS CodeArtifact
+        uses: ./.github/actions/signicat-codeartifact-auth
+        with:
+          aws-access-key-id: ${{ secrets.SIGNICAT_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.SIGNICAT_AWS_SECRET_ACCESS_KEY }}
       - name: Running Tests
         env:
           GITHUB_ACCESS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CONFIG : ${{ secrets.TESTS_CONFIG }}
-        run: ./scripts/test.sh -config "$CONFIG"
+        run: ./scripts/test.sh -liveness -nfc -config "$CONFIG"
