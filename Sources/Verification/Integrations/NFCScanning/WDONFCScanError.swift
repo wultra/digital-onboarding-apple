@@ -38,6 +38,8 @@ public struct WDONFCScanError: Error {
         case invalidConfiguration
         /// The user cancelled or navigated back out of the NFC scanning flow.
         case userCancelled
+        /// The NFC scan task was cancelled programmatically. The scanner UI may remain on screen until dismissed by the user.
+        case cancelled
         /// Camera permission was denied when capturing the document's access control key (MRZ/CAN).
         case cameraPermissionDenied
         /// The scanned document does not contain an NFC chip.

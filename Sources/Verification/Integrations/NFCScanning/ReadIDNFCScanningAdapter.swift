@@ -124,7 +124,7 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
                 session.opaqueId = flow.opaqueID
                 flow.readIDSession = session
                 let precreatedSessionId = session.sessionId
-                D.debug("ReadID session created: sessionId=\(precreatedSessionId)")
+                D.debug("ReadID session created.")
 
                 let handler: (ReadIDResult) -> Void = { result in
                     Task { @MainActor in
@@ -404,7 +404,7 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
             // finishSession() + getSession() synchronously during POST /api/identity/document/verify.
             let candidates = [readIDSession?.sessionId, fallbackSessionId].compactMap { $0 }
             guard let sessionId = candidates.first(where: isValidSessionId) else {
-                D.error("ReadID scan succeeded without a valid sessionId (candidates: \(candidates))")
+                D.error("ReadID scan succeeded without a valid session identifier (candidate count: \(candidates.count)).")
                 return .failure(WDONFCScanError(
                     reason: .vendorError,
                     originalError: WDOError(message: "NFC scan succeeded without a valid session identifier.")
@@ -412,7 +412,7 @@ internal final class ReadIDNFCScanningAdapter: NFCScanningAdapter {
             }
 
             let country = extractCountry(session: readIDSession, vizResult: vizResult)
-            D.debug("ReadID scan succeeded: sessionId=\(sessionId), country=\(country ?? "nil")")
+            D.debug("ReadID scan succeeded (hasCountry=\(country != nil)).")
             return .success(NFCScanAdapterSuccess(sessionId: sessionId, country: country))
 
         case .failure(let failure, _):

@@ -3,11 +3,7 @@
 ## Requirements
 
 - iOS 16.0+
-<<<<<<< HEAD
-- Xcode 26.0+ (Swift Package Manager integration uses [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md), and the package requires the Swift 6.2 toolchain)
-=======
-- Swift tools 6.2+; Xcode 26.4+ for configuring [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md) in the Xcode UI
->>>>>>> 02f1870 (Initial implementation)
+- Xcode 26.0+ (Swift Package Manager integration uses [package traits](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0450-swiftpm-package-traits.md), and the package requires the Swift 6.2 toolchain; Xcode 26.4+ for configuring package traits in the Xcode UI)
 - [PowerAuth Mobile SDK](https://github.com/wultra/powerauth-mobile-sdk) needs to be available in your project
 - [Enrollment Onboarding Server](https://developers.wultra.com/components/enrollment-server/develop/documentation/onboarding/index)
 
@@ -155,7 +151,6 @@ Add the following keys to your app's `Info.plist`:
 - **UI styling and localization**: Pass a custom `WDONFCScanConfiguration` with `uiResources.customBundle` / `uiResources.customStringTableName`, or set dynamic colors (`uiResources.colors`), images (`uiResources.images`), fonts, and layout metrics directly.
 - **Screen orientation**: Control orientation via `configuration.options.screenOrientation` (`.portraitOnly`, `.landscapeOnly`, `.allowAll`, `.inherit`).
 - **Privacy manifest**: The underlying `ReadID_UI.xcframework` ships its own `PrivacyInfo.xcprivacy` manifest automatically.
->>>>>>> 02f1870 (Initial implementation)
 
 ## Async/Await
 

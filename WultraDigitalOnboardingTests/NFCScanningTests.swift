@@ -942,6 +942,20 @@ struct NFCScanningOrchestrationTests {
         }
         await failTask.value
         #expect(receivedReason == .invalidState)
+
+        // Programmatic task cancellation reports `.cancelled` (distinct from `.userCancelled`)
+        let cancelService = try makeService(
+            backend: MockNFCScanBackend(initAttributes: {
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw WPNError(reason: .canceled)
+            })
+        )
+        var cancelReason: WDONFCScanError.Reason?
+        let cancelTask = cancelService.startNFCScan(from: UIViewController()) { result in
+            result.onError { cancelReason = $0.reason }
+        }
+        await cancelTask.value
+        #expect(cancelReason == .cancelled)
     }
 
     private static func statusLabel(_ status: WDONFCScanStatus) -> String {

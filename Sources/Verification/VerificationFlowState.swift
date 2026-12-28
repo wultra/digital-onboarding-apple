@@ -21,12 +21,14 @@ import Foundation
 internal struct VerificationStateSnapshot {
     let processId: String?
     let state: WDOVerificationState?
-    /// Monotonic token from `VerificationFlowState`; changes whenever the flow is invalidated.
+    /// Monotonic token from `VerificationFlowState`; changes on any state transition, process change, or reset.
     let generation: UInt64
+    /// Monotonic token that changes only when the active process changes or is reset (restart/cancel).
+    let processGeneration: UInt64
 }
 
 /// Thread-safe container for mutable verification flow state.
-/// Encapsulates its `NSLock` so `status`, `state`, and `generation` can only be accessed atomically.
+/// Encapsulates its `NSLock` so `status`, `state`, and generations can only be accessed atomically.
 internal final class VerificationFlowState {
 
     private struct Storage {
@@ -37,6 +39,9 @@ internal final class VerificationFlowState {
         /// Incremented on every process/state transition (except same-document polling refreshes)
         /// so stale async completions can detect invalidation and avoid overwriting newer state.
         var generation: UInt64 = 0
+        /// Incremented only on process switch or explicit reset (restart/cancel) so overlapping
+        /// `status()` calls within the same process do not cancel each other.
+        var processGeneration: UInt64 = 0
     }
 
     private let lock = NSLock()
@@ -48,10 +53,15 @@ internal final class VerificationFlowState {
         lock.withLock { body(&storage) }
     }
 
-    /// Atomic snapshot of the current process ID, verification state, and generation token.
+    /// Atomic snapshot of the current process ID, verification state, and generation tokens.
     var snapshot: VerificationStateSnapshot {
         use {
-            VerificationStateSnapshot(processId: $0.status?.processId, state: $0.state, generation: $0.generation)
+            VerificationStateSnapshot(
+                processId: $0.status?.processId,
+                state: $0.state,
+                generation: $0.generation,
+                processGeneration: $0.processGeneration
+            )
         }
     }
 
@@ -75,39 +85,53 @@ internal final class VerificationFlowState {
         use { $0.generation == snapshot.generation }
     }
 
-    /// Updates `status` and returns the resulting snapshot, or `nil` if `snapshot` is already stale.
-    /// Switching to a different `processId` clears `state` and bumps `generation`.
+    /// Returns `true` if the active process has not switched or been reset since `snapshot` was captured.
+    func isProcessCurrent(_ snapshot: VerificationStateSnapshot) -> Bool {
+        use { $0.processGeneration == snapshot.processGeneration }
+    }
+
+    /// Updates `status` and returns the resulting snapshot, or `nil` if `snapshot`'s process is already stale.
+    /// Switching to a different `processId` clears `state` and bumps both `generation` and `processGeneration`.
     @discardableResult
     func updateStatus(
         _ status: IdentityStatusResponse?,
-        ifCurrent snapshot: VerificationStateSnapshot? = nil
+        ifProcessCurrent snapshot: VerificationStateSnapshot? = nil
     ) -> VerificationStateSnapshot? {
         use {
-            if let snapshot, snapshot.generation != $0.generation { return nil }
+            if let snapshot, snapshot.processGeneration != $0.processGeneration { return nil }
             if status?.processId != $0.status?.processId {
                 $0.state = nil
                 $0.generation &+= 1
+                $0.processGeneration &+= 1
             }
             $0.status = status
-            return VerificationStateSnapshot(processId: $0.status?.processId, state: $0.state, generation: $0.generation)
+            return VerificationStateSnapshot(
+                processId: $0.status?.processId,
+                state: $0.state,
+                generation: $0.generation,
+                processGeneration: $0.processGeneration
+            )
         }
     }
 
-    /// Atomically updates `state` if `snapshot` is still current.
+    /// Atomically updates `state` if the provided snapshot guard is still current.
     ///
     /// - Parameters:
     ///   - state: New verification state to store.
     ///   - snapshot: When provided, the update is rejected (`false`) if `generation` has moved on.
+    ///   - processSnapshot: When provided, the update is rejected (`false`) if `processGeneration` has moved on.
     ///   - forceInvalidation: Forces a generation bump even when `.scanDocument` keeps the same pending document type.
     /// - Returns: `true` if the state was applied, `false` if rejected as stale.
     @discardableResult
     func updateState(
         _ state: WDOVerificationState,
         ifCurrent snapshot: VerificationStateSnapshot? = nil,
+        ifProcessCurrent processSnapshot: VerificationStateSnapshot? = nil,
         forceInvalidation: Bool = false
     ) -> Bool {
         use {
             if let snapshot, snapshot.generation != $0.generation { return false }
+            if let processSnapshot, processSnapshot.processGeneration != $0.processGeneration { return false }
             // Polling the same pending document must not invalidate a scan already on screen.
             if !forceInvalidation,
                case .scanDocument(let previous) = $0.state,
@@ -130,6 +154,7 @@ internal final class VerificationFlowState {
             if clearStatus { $0.status = nil }
             $0.state = nil
             $0.generation &+= 1
+            $0.processGeneration &+= 1
             return true
         }
     }

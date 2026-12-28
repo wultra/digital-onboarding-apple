@@ -73,7 +73,7 @@ public extension WDOVerificationService {
             } catch let error as WDONFCScanError {
                 completion(.failure(error))
             } catch is CancellationError {
-                completion(.failure(WDONFCScanError(reason: .userCancelled)))
+                completion(.failure(WDONFCScanError(reason: .cancelled)))
             } catch {
                 completion(.failure(WDONFCScanError(reason: .vendorError, originalError: error)))
             }

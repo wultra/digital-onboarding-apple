@@ -1121,3 +1121,56 @@ struct CancellableAsyncOperationTests {
         }
     }
 }
+
+// MARK: - VerificationFlowState Tests
+
+struct VerificationFlowStateTests {
+
+    private func makeStatus(processId: String) -> IdentityStatusResponse {
+        IdentityStatusResponse(
+            processId: processId,
+            processType: "onboarding",
+            rejectReason: nil,
+            status: .inProgress,
+            phase: .presenceCheck,
+            consentRequired: false
+        )
+    }
+
+    @Test
+    func `overlapping status updates on the same process both succeed`() throws {
+        let flow = VerificationFlowState()
+        let status = makeStatus(processId: "proc-1")
+        let initial = try #require(flow.updateStatus(status))
+
+        // Two overlapping status() calls capture snapshots before either publishes state
+        let callA = flow.snapshot
+        let callB = flow.snapshot
+
+        let snapA = try #require(flow.updateStatus(status, ifProcessCurrent: callA))
+        #expect(flow.updateState(.processing(.verifyingPresence), ifProcessCurrent: snapA))
+
+        let snapB = try #require(flow.updateStatus(status, ifProcessCurrent: callB))
+        #expect(flow.updateState(.presenceCheck, ifProcessCurrent: snapB))
+        #expect(flow.isProcessCurrent(initial))
+    }
+
+    @Test
+    func `reset and process switch invalidate in-flight status snapshots`() throws {
+        let flow = VerificationFlowState()
+        let status1 = makeStatus(processId: "proc-1")
+        let snap1 = try #require(flow.updateStatus(status1))
+
+        // Restart/cancel resets the process generation
+        #expect(flow.reset(for: "proc-1", clearStatus: false))
+        #expect(!flow.isProcessCurrent(snap1))
+        #expect(flow.updateStatus(status1, ifProcessCurrent: snap1) == nil)
+        #expect(!flow.updateState(.presenceCheck, ifProcessCurrent: snap1))
+
+        // Switching to a different processId also invalidates prior process snapshots
+        let snap2 = try #require(flow.updateStatus(status1))
+        _ = flow.updateStatus(makeStatus(processId: "proc-2"))
+        #expect(!flow.isProcessCurrent(snap2))
+        #expect(!flow.updateState(.presenceCheck, ifProcessCurrent: snap2))
+    }
+}

@@ -15,5 +15,20 @@ jobs:
         uses: actions/checkout@v4
       - name: Set proper xcode version
         run: sh ./scripts/xcodeselect.sh
+      - name: Authenticate with Signicat AWS CodeArtifact
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.SIGNICAT_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SIGNICAT_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          mkdir -p /tmp/readid-codeartifact && cd /tmp/readid-codeartifact
+          [ -f Package.swift ] || swift package init --type empty
+          aws codeartifact login --tool swift \
+            --domain readid \
+            --domain-owner 101014119721 \
+            --repository ios-ui-saas \
+            --namespace readid \
+            --region eu-west-1
+          mkdir -p ~/.swiftpm/configuration
+          cp .swiftpm/configuration/registries.json ~/.swiftpm/configuration/registries.json
       - name: Run build script
         run: sh ./scripts/build.sh
