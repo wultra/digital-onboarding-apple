@@ -99,10 +99,15 @@ internal final class VerificationFlowState {
     ) -> VerificationStateSnapshot? {
         use {
             if let snapshot, snapshot.processGeneration != $0.processGeneration { return nil }
-            if status?.processId != $0.status?.processId {
+            let previousProcessId = $0.status?.processId
+            if status?.processId != previousProcessId {
                 $0.state = nil
                 $0.generation &+= 1
-                $0.processGeneration &+= 1
+                // Only bump processGeneration when switching away from an already-established process,
+                // so overlapping initial status() calls on a fresh service instance can both succeed.
+                if previousProcessId != nil {
+                    $0.processGeneration &+= 1
+                }
             }
             $0.status = status
             return VerificationStateSnapshot(

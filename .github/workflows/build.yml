@@ -16,39 +16,9 @@ jobs:
       - name: Set proper xcode version
         run: sh ./scripts/xcodeselect.sh
       - name: Authenticate with Signicat AWS CodeArtifact
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.SIGNICAT_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.SIGNICAT_AWS_SECRET_ACCESS_KEY }}
-        run: |
-          TOKEN=$(aws codeartifact get-authorization-token \
-            --domain readid \
-            --domain-owner 101014119721 \
-            --region eu-west-1 \
-            --query authorizationToken \
-            --output text)
-          cat > ~/.netrc <<EOF
-          machine readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com
-          login token
-          password ${TOKEN}
-          EOF
-          chmod 600 ~/.netrc
-          mkdir -p ~/.swiftpm/configuration
-          cat > ~/.swiftpm/configuration/registries.json <<'EOF'
-          {
-            "authentication" : {
-              "readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com" : {
-                "loginAPIPath" : "/swift/ios-ui-saas/login",
-                "type" : "token"
-              }
-            },
-            "registries" : {
-              "readid" : {
-                "supportsAvailability" : false,
-                "url" : "https://readid-101014119721.d.codeartifact.eu-west-1.amazonaws.com/swift/ios-ui-saas/"
-              }
-            },
-            "version" : 1
-          }
-          EOF
+        uses: ./.github/actions/signicat-codeartifact-auth
+        with:
+          aws-access-key-id: ${{ secrets.SIGNICAT_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.SIGNICAT_AWS_SECRET_ACCESS_KEY }}
       - name: Run build script
         run: sh ./scripts/build.sh

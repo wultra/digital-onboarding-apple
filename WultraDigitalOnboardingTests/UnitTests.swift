@@ -1147,12 +1147,11 @@ struct VerificationFlowStateTests {
     }
 
     @Test
-    func `overlapping status updates on the same process both succeed`() throws {
+    func `overlapping status updates on the same process both succeed including initial calls`() throws {
         let flow = VerificationFlowState()
         let status = makeStatus(processId: "proc-1")
-        let initial = try #require(flow.updateStatus(status))
 
-        // Two overlapping status() calls capture snapshots before either publishes state
+        // Two overlapping initial status() calls on a fresh service instance both capture nil status
         let callA = flow.snapshot
         let callB = flow.snapshot
 
@@ -1161,7 +1160,7 @@ struct VerificationFlowStateTests {
 
         let snapB = try #require(flow.updateStatus(status, ifProcessCurrent: callB))
         #expect(flow.updateState(.presenceCheck, ifProcessCurrent: snapB))
-        #expect(flow.isProcessCurrent(initial))
+        #expect(flow.isProcessCurrent(callA))
     }
 
     @Test
